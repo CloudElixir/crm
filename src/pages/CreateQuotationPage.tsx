@@ -4431,9 +4431,29 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
                         className="p-4 bg-[#F8FAFC] dark:bg-[#111629] rounded-xl border border-[#E2E8F0] dark:border-[#232C47] space-y-3"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-[12.5px] font-bold text-[#0F172A] dark:text-white">
-                            Sector {sIdx + 1}: {sector.fromSector} → {sector.toSector}
-                          </span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            {(() => {
+                              const sMeta = sector.airline
+                                ? resolveAirlineBrandMeta(sector.airline, masterAirlines)
+                                : null;
+                              if (!sMeta?.logoUrl) return null;
+                              return (
+                                <span className="w-8 h-8 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                                  <img
+                                    src={sMeta.logoUrl}
+                                    alt={sMeta.name}
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                    }}
+                                    className="w-full h-full object-contain"
+                                  />
+                                </span>
+                              );
+                            })()}
+                            <span className="text-[12.5px] font-bold text-[#0F172A] dark:text-white truncate">
+                              Sector {sIdx + 1}: {sector.fromSector} → {sector.toSector}
+                            </span>
+                          </div>
                           <button
                             type="button"
                             onClick={() => handleDeleteFlightSector(sector.id)}
@@ -4879,7 +4899,7 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
                                             starRating: starNum,
                                             starCategory: starCat,
                                             ratingScore: hotel.rating || 4.3,
-                                            imageUrl: hotel.imageUrl || resolvedImage,
+                                            imageUrl: resolvedImage || hotel.imageUrl,
                                             address: hotel.address || updated[hIdx].address,
                                             roomType:
                                               hotel.roomTypes?.[0] ||

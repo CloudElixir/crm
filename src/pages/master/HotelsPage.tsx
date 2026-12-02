@@ -47,6 +47,7 @@ import {
   findDuplicateMasterHotel,
   isExcludedHotelEntry,
   resolveHospitalityFallbackImage,
+  sanitizeHotelImageUrl,
 } from '@/data/masterHotels';
 import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
 
@@ -459,6 +460,13 @@ export const HotelsPage: React.FC = () => {
       return;
     }
 
+    const resolvedFormImage = sanitizeHotelImageUrl(formImageUrl, {
+      hotelName: cleanedName,
+      city: cleanedCity,
+      destination: cleanedDest,
+      starCategory: formStarCategory,
+    });
+
     const payload = {
       name: cleanedName,
       destination: cleanedDest,
@@ -469,7 +477,8 @@ export const HotelsPage: React.FC = () => {
       reviewLink: formReviewLink.trim() || undefined,
       isDefault: formIsDefault,
       address: formAddress.trim() || undefined,
-      imageUrl: formImageUrl || undefined,
+      imageUrl: resolvedFormImage,
+      imagePath: resolvedFormImage,
       description: formDescription.trim() || undefined,
       amenities: formAmenities.trim() || undefined,
       roomTypes: formRoomTypesList.map((r) => r.name),
@@ -832,15 +841,15 @@ export const HotelsPage: React.FC = () => {
                                   <div className="col-span-6 flex items-center gap-3 min-w-0">
                                     <div className="w-10 h-10 rounded-xl overflow-hidden border border-[#E2E8F0] dark:border-[#232C47] bg-[#EEF2FF] dark:bg-[#1E2548] shrink-0">
                                       <img
-                                        src={
-                                          resolveCrmImageUrl(hotel.imageUrl) ||
-                                          resolveHospitalityFallbackImage({
+                                        src={sanitizeHotelImageUrl(
+                                          hotel.imageUrl ?? hotel.imagePath,
+                                          {
                                             hotelName: hotel.name,
                                             city: hotel.city,
                                             destination: hotel.destination,
                                             starCategory: hotel.starCategory,
-                                          })
-                                        }
+                                          }
+                                        )}
                                         alt={hotel.name}
                                         loading="lazy"
                                         onError={(e) =>

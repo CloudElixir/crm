@@ -20,7 +20,7 @@ import {
   resolveDestinationHeroImage,
 } from '@/data/destinationHeroImages';
 import { getDestinationDefaultCoverUrl } from '@/data/masterCoverPhotos';
-import { resolveHospitalityFallbackImage } from '@/data/masterHotels';
+import { sanitizeHotelImageUrl } from '@/data/masterHotels';
 import { findMasterDestinationMatch } from '@/data/masterDestinations';
 import { getSightseeingPhoto } from '@/data/masterSightseeing';
 import { resolveAirlineBrandMeta } from '@/data/masterAirlines';
@@ -499,20 +499,22 @@ function AirlinePdfLogoOrBadge({
   const resolvedLogo = resolveCrmImageUrl(logoUrl);
   if (resolvedLogo && !imgFailed) {
     return (
-      <img
-        src={resolvedLogo}
-        alt={name}
-        loading="eager"
-        decoding="sync"
-        onError={() => setImgFailed(true)}
-        className="w-7 h-7 rounded-full object-cover border border-[#E2E8F0] shrink-0"
-      />
+      <span className="w-10 h-10 rounded-xl bg-white border border-slate-200/90 shadow-2xs p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
+        <img
+          src={resolvedLogo}
+          alt={name}
+          loading="eager"
+          decoding="sync"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-contain"
+        />
+      </span>
     );
   }
   return (
     <span
       style={{ backgroundColor: brandColor }}
-      className="w-7 h-7 rounded-full text-white font-mono text-[9.5px] font-bold flex items-center justify-center shrink-0"
+      className="w-10 h-10 rounded-xl text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0 shadow-2xs"
     >
       {iataCode}
     </span>
@@ -842,27 +844,27 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
     starRating?: number;
     starCategory?: string | number;
   }): string => {
-    const resolvedOwn = resolveCrmImageUrl(hotel.imageUrl);
-    if (resolvedOwn) return resolvedOwn;
     const cleanName = (hotel.hotelName || '')
       .replace(/\s*\(\d+\s*Star\)/i, '')
       .trim()
       .toLowerCase();
     const match = masterHotels.find((mh) => mh.name.toLowerCase() === cleanName);
-    const resolvedMaster = resolveCrmImageUrl(match?.imageUrl);
-    if (resolvedMaster) return resolvedMaster;
     const parsedStar =
       typeof hotel.starRating === 'number'
         ? hotel.starRating
         : Number(String(hotel.starCategory || '').replace(/\D+/g, '')) ||
           match?.starCategory ||
           4;
-    return resolveHospitalityFallbackImage({
-      hotelName: hotel.hotelName || match?.name,
-      city: hotel.city || match?.city,
-      destination: match?.destination || quotation.destination,
-      starCategory: parsedStar,
-    });
+    return sanitizeHotelImageUrl(
+      hotel.imageUrl,
+      {
+        hotelName: hotel.hotelName || match?.name,
+        city: hotel.city || match?.city,
+        destination: match?.destination || quotation.destination,
+        starCategory: parsedStar,
+      },
+      match?.imageUrl ?? match?.imagePath
+    );
   };
 
   const resolveDayThumbnail = (day: ItineraryDay): string => {

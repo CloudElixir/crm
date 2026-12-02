@@ -34,6 +34,7 @@ import { AirlineSelectCombobox } from '@/components/common/AirlineSelectCombobox
 import { CruiseSelectCombobox } from '@/components/common/CruiseSelectCombobox';
 import { VehicleSelectCombobox } from '@/components/common/VehicleSelectCombobox';
 import { useQuotation } from '@/context/QuotationContext';
+import { resolveAirlineBrandMeta } from '@/data/masterAirlines';
 import { searchMasterHotels } from '@/data/masterHotels';
 import { getSightseeingPhoto } from '@/data/masterSightseeing';
 import { getCruisePhoto, stripHtmlToPlainText } from '@/data/masterCruises';
@@ -372,7 +373,7 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
   onSaveAsTemplate,
   onSaveAndPreviewPdf,
 }) => {
-  const { masterHotels, masterCruises, masterVehicles, addAddonService } = useQuotation();
+  const { masterHotels, masterCruises, masterVehicles, masterAirlines, addAddonService } = useQuotation();
 
   const [newAddonName, setNewAddonName] = useState('');
   const [newAddonPrice, setNewAddonPrice] = useState<number>(0);
@@ -1210,11 +1211,35 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
               </button>
             </div>
 
-            {flightSectors.map((sector, sIdx) => (
+            {flightSectors.map((sector, sIdx) => {
+              const sectorAirlineMeta = sector.airline
+                ? resolveAirlineBrandMeta(sector.airline, masterAirlines)
+                : null;
+              return (
               <div
                 key={sector.id || sIdx}
                 className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#232C47] bg-[#F8FAFC] dark:bg-[#111629] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left relative"
               >
+                {sectorAirlineMeta?.logoUrl && (
+                  <div className="col-span-full flex items-center gap-2.5 pb-1 border-b border-[#E2E8F0]/70 dark:border-[#232C47]/70">
+                    <span className="w-8 h-8 rounded-xl bg-white border border-slate-200/90 shadow-2xs p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                      <img
+                        src={resolveCrmImageUrl(sectorAirlineMeta.logoUrl) || sectorAirlineMeta.logoUrl}
+                        alt={sectorAirlineMeta.name}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="w-full h-full object-contain"
+                      />
+                    </span>
+                    <span className="text-[12px] font-bold text-[#0F172A] dark:text-white truncate">
+                      {sectorAirlineMeta.name}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#EEF2FF] dark:bg-[#1E2548] text-[#4338CA] dark:text-[#A5B4FC] font-mono text-[10px] font-bold">
+                      {sector.airlineCode || sectorAirlineMeta.iataCode}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <span className="text-[11px] text-[#64748B] dark:text-[#8E98B8] font-medium block mb-1">
                     Airline & Flight #
@@ -1363,7 +1388,8 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <label className="text-[12px] font-semibold text-[#0F172A] dark:text-white">
@@ -1611,7 +1637,7 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
                                         starRating: starNum,
                                         starCategory: `${starNum} Star`,
                                         ratingScore: selectedHotel.rating || 4.3,
-                                        imageUrl: selectedHotel.imageUrl || resolvedImage,
+                                        imageUrl: resolvedImage || selectedHotel.imageUrl,
                                         address: selectedHotel.address || h.address,
                                         roomType:
                                           selectedHotel.roomTypes?.[0] ||

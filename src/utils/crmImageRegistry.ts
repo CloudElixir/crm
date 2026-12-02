@@ -921,6 +921,99 @@ export const CRM_COVER_IMAGE_BY_LOWER = new Map<string, string>(
   CRM_COVER_IMAGE_FILES.map((f) => [f.toLowerCase(), f])
 );
 
+export const CRM_AIRLINE_LOGO_FILES: string[] = [
+  'airlines/air-asia.png',
+  'airlines/air-canada.png',
+  'airlines/air-france.png',
+  'airlines/air-india.png',
+  'airlines/air-india-express.png',
+  'airlines/air-new-zealand.png',
+  'airlines/akasa-air.png',
+  'airlines/american-airlines.png',
+  'airlines/austrian-airlines.png',
+  'airlines/azerbaijan-airlines.png',
+  'airlines/bangkok-airways.png',
+  'airlines/british-airways.png',
+  'airlines/cathay-pacific.png',
+  'airlines/delta-airlines.png',
+  'airlines/emirates.png',
+  'airlines/ethiopian-airlines.png',
+  'airlines/etihad-airways.png',
+  'airlines/eurowings.png',
+  'airlines/finnair.png',
+  'airlines/hong-kong-airlines.png',
+  'airlines/indigo.png',
+  'airlines/japan-airlines.png',
+  'airlines/jetstar-airways.png',
+  'airlines/lufthansa.png',
+  'airlines/malaysia-airlines.png',
+  'airlines/nok-air.png',
+  'airlines/qatar-airways.png',
+  'airlines/royal-air-maroc.png',
+  'airlines/scoot-airlines.png',
+  'airlines/singapore-airlines.png',
+  'airlines/south-african-airways.png',
+  'airlines/spicejet.png',
+  'airlines/srilankan-airlines.png',
+  'airlines/swiss-international-air-lines.png',
+  'airlines/thai-airways.png',
+  'airlines/thai-lion-air.png',
+  'airlines/turkish-airlines.png',
+  'airlines/united-airlines.png',
+  'airlines/vietjet-air.png',
+  'airlines/vietnam-airlines.png',
+];
+
+export const CRM_AIRLINE_LOGO_BY_LOWER = new Map<string, string>(
+  CRM_AIRLINE_LOGO_FILES.map((f) => [f.toLowerCase(), f])
+);
+
+export const CRM_HOTEL_IMAGE_FILES: string[] = [
+  'hotels/abudhabi-luxury-resort.jpg',
+  'hotels/baku-city-hotel.jpg',
+  'hotels/bangkok-city-hotel.jpg',
+  'hotels/beach-resort-villa-1.jpg',
+  'hotels/bhutan-mountain-lodge.jpg',
+  'hotels/boutique-suite-1.jpg',
+  'hotels/dubai-city-apartments.jpg',
+  'hotels/dubai-luxury-hotel.jpg',
+  'hotels/heritage-haveli-hotel.jpg',
+  'hotels/hill-retreat-resort-1.jpg',
+  'hotels/hk-boutique-hotel.jpg',
+  'hotels/italy-rome-hotel.jpg',
+  'hotels/kashmir-grand-hotel.jpg',
+  'hotels/kashmir-houseboat-stay.jpg',
+  'hotels/kerala-backwater-resort-1.jpg',
+  'hotels/kerala-houseboat-1.jpg',
+  'hotels/luxury-city-hotel-1.jpg',
+  'hotels/luxury-city-hotel-2.jpg',
+  'hotels/luxury-cruise-ship.jpg',
+  'hotels/macau-resort-hotel.jpg',
+  'hotels/malaysia-kl-hotel.jpg',
+  'hotels/maldives-overwater-resort.jpg',
+  'hotels/mauritius-beach-resort.jpg',
+  'hotels/modern-comfort-room-1.jpg',
+  'hotels/mountain-lodge-facade-1.jpg',
+  'hotels/nepal-kathmandu-hotel.jpg',
+  'hotels/nepal-mountain-hotel.jpg',
+  'hotels/nepal-pokhara-lodge.jpg',
+  'hotels/norway-fjord-hotel.jpg',
+  'hotels/oman-coastal-resort.jpg',
+  'hotels/qatar-luxury-hotel.jpg',
+  'hotels/rajasthan-palace-hotel.jpg',
+  'hotels/resort-courtyard-pool-1.jpg',
+  'hotels/singapore-luxury-hotel.jpg',
+  'hotels/srilanka-coastal-hotel.jpg',
+  'hotels/thailand-beach-resort.jpg',
+  'hotels/tropical-pool-resort-1.jpg',
+  'hotels/vietnam-hanoi-hotel.jpg',
+  'hotels/vietnam-resort-villa.jpg',
+];
+
+export const CRM_HOTEL_IMAGE_BY_LOWER = new Map<string, string>(
+  CRM_HOTEL_IMAGE_FILES.map((f) => [f.toLowerCase(), f])
+);
+
 export function toCrmImageUrl(filename?: string | null): string | undefined {
   const clean = String(filename || '')
     .trim()
@@ -929,6 +1022,10 @@ export function toCrmImageUrl(filename?: string | null): string | undefined {
   const lower = clean.toLowerCase();
   const coverMatch = CRM_COVER_IMAGE_BY_LOWER.get(lower);
   if (coverMatch) return `${CRM_IMAGE_PUBLIC_PREFIX}${coverMatch}`;
+  const airlineMatch = CRM_AIRLINE_LOGO_BY_LOWER.get(lower);
+  if (airlineMatch) return `${CRM_IMAGE_PUBLIC_PREFIX}${airlineMatch}`;
+  const hotelMatch = CRM_HOTEL_IMAGE_BY_LOWER.get(lower);
+  if (hotelMatch) return `${CRM_IMAGE_PUBLIC_PREFIX}${hotelMatch}`;
   if (lower.startsWith('covers/') && lower.endsWith('.png')) {
     const upgradedJpg = CRM_COVER_IMAGE_BY_LOWER.get(lower.replace(/\.png$/i, '.jpg'));
     if (upgradedJpg) return `${CRM_IMAGE_PUBLIC_PREFIX}${upgradedJpg}`;
@@ -963,6 +1060,10 @@ export function resolveCrmImageUrl(rawPathOrUrl?: string | null): string | undef
     const relKey = crmMatch[1].toLowerCase();
     const coverExact = CRM_COVER_IMAGE_BY_LOWER.get(relKey);
     if (coverExact) return `${CRM_IMAGE_PUBLIC_PREFIX}${coverExact}`;
+    const airlineExact = CRM_AIRLINE_LOGO_BY_LOWER.get(relKey);
+    if (airlineExact) return `${CRM_IMAGE_PUBLIC_PREFIX}${airlineExact}`;
+    const hotelExact = CRM_HOTEL_IMAGE_BY_LOWER.get(relKey);
+    if (hotelExact) return `${CRM_IMAGE_PUBLIC_PREFIX}${hotelExact}`;
     if (relKey.startsWith('covers/') && relKey.endsWith('.png')) {
       const upgradedJpg = CRM_COVER_IMAGE_BY_LOWER.get(relKey.replace(/\.png$/i, '.jpg'));
       if (upgradedJpg) return `${CRM_IMAGE_PUBLIC_PREFIX}${upgradedJpg}`;

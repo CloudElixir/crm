@@ -9,9 +9,10 @@ import {
   normalizeHotelDedupKey,
   normalizeLocationToken,
   resolveHospitalityFallbackImage,
+  sanitizeHotelImageUrl,
   searchMasterHotels,
 } from '@/data/masterHotels';
-import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
+import { handleImageFallbackError } from '@/utils/crmImageRegistry';
 
 export interface HotelSelectComboboxProps {
   value: string;
@@ -171,8 +172,7 @@ export const HotelSelectCombobox: React.FC<HotelSelectComboboxProps> = ({
   }, [cleanDraftName, masterHotels, cleanCity]);
 
   const resolveThumb = (hotel: MasterHotel): string =>
-    resolveCrmImageUrl(hotel.imageUrl) ||
-    resolveHospitalityFallbackImage({
+    sanitizeHotelImageUrl(hotel.imageUrl ?? hotel.imagePath, {
       hotelName: hotel.name,
       city: hotel.city,
       destination: hotel.destination,
@@ -209,6 +209,8 @@ export const HotelSelectCombobox: React.FC<HotelSelectComboboxProps> = ({
       rating: 4.3,
       starCategory: 4,
       category: '4 Star',
+      imageUrl: resolvedImage,
+      imagePath: resolvedImage,
       roomTypes: ['Deluxe Room', 'Super Deluxe Room', 'Executive Suite'],
       mealPlans: ['Breakfast Only (CP)', 'Room Only (EP)', 'Breakfast & Dinner (MAP)'],
       isDefault: false,

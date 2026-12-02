@@ -631,6 +631,7 @@ export interface MasterHotel {
   reviewLink?: string;
   address?: string;
   imageUrl?: string;
+  imagePath?: string;
   description?: string;
   amenities?: string;
   roomTypes?: string[];

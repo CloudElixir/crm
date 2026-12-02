@@ -1333,6 +1333,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                     updates.destination !== undefined
                       ? cleanHotelLocationText(updates.destination)
                       : cleanHotelLocationText(h.destination),
+                  imageUrl:
+                    updates.imageUrl !== undefined
+                      ? updates.imageUrl
+                      : updates.imagePath !== undefined
+                        ? updates.imagePath
+                        : h.imageUrl,
+                  imagePath:
+                    updates.imagePath !== undefined
+                      ? updates.imagePath
+                      : updates.imageUrl !== undefined
+                        ? updates.imageUrl
+                        : h.imagePath ?? h.imageUrl,
                 }
               : h
           )

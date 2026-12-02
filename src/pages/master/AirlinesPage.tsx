@@ -19,9 +19,10 @@ import {
   cleanAirlineName,
   findDuplicateMasterAirline,
   resolveAirlineBrandMeta,
+  resolveAirlineDefaultLogoUrl,
 } from '@/data/masterAirlines';
 import { prepareUltraHdImageDataUrl } from '@/lib/imageUploadHd';
-import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
+import { resolveCrmImageUrl } from '@/utils/crmImageRegistry';
 
 export const AirlinesPage: React.FC = () => {
   const { authUser, masterAirlines, addAirline, updateAirline, deleteAirline } = useQuotation();
@@ -51,6 +52,8 @@ export const AirlinesPage: React.FC = () => {
 
   // Delete State
   const [deleteTarget, setDeleteTarget] = useState<MasterAirline | null>(null);
+  const [brokenLogoIds, setBrokenLogoIds] = useState<Record<string, boolean>>({});
+  const [previewLogoFailed, setPreviewLogoFailed] = useState(false);
 
   // Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -87,6 +90,7 @@ export const AirlinesPage: React.FC = () => {
     setFormIataCode('');
     setFormBrandColor('#1D4ED8');
     setFormLogoUrl('');
+    setPreviewLogoFailed(false);
     setIsDrawerOpen(true);
   };
 
@@ -97,7 +101,8 @@ export const AirlinesPage: React.FC = () => {
     setFormName(airline.name);
     setFormIataCode(airline.iataCode || meta.iataCode);
     setFormBrandColor(airline.brandColor || meta.brandColor);
-    setFormLogoUrl(airline.logoUrl || airline.imageUrl || '');
+    setFormLogoUrl(airline.logoUrl || airline.imageUrl || meta.logoUrl || '');
+    setPreviewLogoFailed(false);
     setIsDrawerOpen(true);
   };
 
@@ -109,6 +114,7 @@ export const AirlinesPage: React.FC = () => {
         return;
       }
       void prepareUltraHdImageDataUrl(file).then((dataUrl) => {
+        setPreviewLogoFailed(false);
         setFormLogoUrl(dataUrl);
       });
     }
@@ -247,7 +253,9 @@ export const AirlinesPage: React.FC = () => {
           ) : (
             paginatedAirlines.map((airline) => {
               const meta = resolveAirlineBrandMeta(airline.name, masterAirlines);
-              const imageSrc = airline.logoUrl || airline.imageUrl;
+              const rawImg = airline.logoUrl || airline.imageUrl;
+              const imageSrc = rawImg ? resolveCrmImageUrl(rawImg) || rawImg : undefined;
+              const showImage = Boolean(imageSrc && !brokenLogoIds[airline.id]);
               const code = airline.iataCode || meta.iataCode || getInitials(airline.name);
               const accentColor = airline.brandColor || meta.brandColor;
 
@@ -259,17 +267,21 @@ export const AirlinesPage: React.FC = () => {
                   {/* AIRLINE */}
                   <div className="col-span-6 flex items-center gap-3 min-w-0">
                     <div
-                      style={!imageSrc ? { backgroundColor: accentColor } : undefined}
-                      className={`w-9 h-9 rounded-full border border-[#E2E8F0] dark:border-[#26304D] flex items-center justify-center overflow-hidden font-mono font-bold text-[11px] shrink-0 shadow-2xs ${
-                        imageSrc ? 'bg-white dark:bg-[#151B2E]' : 'text-white'
+                      style={!showImage ? { backgroundColor: accentColor } : undefined}
+                      className={`w-11 h-11 rounded-xl border border-slate-200/90 dark:border-slate-700/80 flex items-center justify-center overflow-hidden font-mono font-bold text-[11px] shrink-0 shadow-2xs ${
+                        showImage ? 'bg-white p-1.5' : 'text-white'
                       }`}
                     >
-                      {imageSrc ? (
+                      {showImage ? (
                         <img
-                          src={resolveCrmImageUrl(imageSrc) || imageSrc}
+                          src={imageSrc}
                           alt={airline.name}
-                          onError={(e) => handleImageFallbackError(e)}
-                          className="w-full h-full object-cover"
+                          onError={() =>
+                            setBrokenLogoIds((prev) =>
+                              prev[airline.id] ? prev : { ...prev, [airline.id]: true }
+                            )
+                          }
+                          className="w-full h-full object-contain"
                         />
                       ) : (
                         <span>{code}</span>
@@ -440,19 +452,19 @@ export const AirlinesPage: React.FC = () => {
               Logo
             </label>
             <div className="rounded-xl border border-dashed border-[#CBD5E1] dark:border-[#334155] p-4 flex items-center gap-4 bg-[#F8FAFC]/50 dark:bg-[#111629]/30">
-              {/* Circular logo preview */}
+              {/* Rounded emblem tile preview */}
               <div
-                style={!formLogoUrl ? { backgroundColor: formBrandColor || '#1D4ED8' } : undefined}
-                className={`w-16 h-16 rounded-2xl border border-[#E2E8F0] dark:border-[#26304D] flex items-center justify-center overflow-hidden shrink-0 shadow-2xs font-mono font-bold ${
-                  formLogoUrl ? 'bg-white dark:bg-[#151B2E] text-[#5B46F6]' : 'text-white text-[16px]'
+                style={!formLogoUrl || previewLogoFailed ? { backgroundColor: formBrandColor || '#1D4ED8' } : undefined}
+                className={`w-16 h-16 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs font-mono font-bold ${
+                  formLogoUrl && !previewLogoFailed ? 'bg-white p-1.5 text-[#5B46F6]' : 'text-white text-[16px]'
                 }`}
               >
-                {formLogoUrl ? (
+                {formLogoUrl && !previewLogoFailed ? (
                   <img
                     src={resolveCrmImageUrl(formLogoUrl) || formLogoUrl}
                     alt="Logo preview"
-                    onError={(e) => handleImageFallbackError(e)}
-                    className="w-full h-full object-cover"
+                    onError={() => setPreviewLogoFailed(true)}
+                    className="w-full h-full object-contain"
                   />
                 ) : formIataCode || formName ? (
                   <span>
@@ -468,7 +480,7 @@ export const AirlinesPage: React.FC = () => {
                 <span className="text-[13px] font-semibold text-[#0F172A] dark:text-white block">
                   Current image
                 </span>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex flex-wrap items-center gap-2 mt-1">
                   <input
                     type="file"
                     ref={fileInputRef}
@@ -484,6 +496,24 @@ export const AirlinesPage: React.FC = () => {
                     <RotateCw className="w-3.5 h-3.5" />
                     <span>Replace</span>
                   </button>
+                  {(() => {
+                    const defaultUrl = resolveAirlineDefaultLogoUrl(formName, formIataCode);
+                    if (defaultUrl && formLogoUrl !== defaultUrl) {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPreviewLogoFailed(false);
+                            setFormLogoUrl(defaultUrl);
+                          }}
+                          className="text-[12px] font-semibold text-[#5B46F6] dark:text-[#818CF8] hover:underline cursor-pointer"
+                        >
+                          Reset default
+                        </button>
+                      );
+                    }
+                    return null;
+                  })()}
                   {formLogoUrl && (
                     <button
                       type="button"

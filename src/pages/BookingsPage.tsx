@@ -649,10 +649,22 @@ export const BookingsPage: React.FC = () => {
                           const meta = resolveAirlineBrandMeta(b.airline, masterAirlines);
                           return (
                             <span
-                              className="inline-flex items-center gap-1 bg-[#EFF6FF] dark:bg-[#1E2548] text-[#1D4ED8] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#2E3A5C] rounded px-1.5 py-0.2 text-[10px] font-mono font-bold"
+                              className="inline-flex items-center gap-1.5 bg-[#EFF6FF] dark:bg-[#1E2548] text-[#1D4ED8] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#2E3A5C] rounded px-1.5 py-0.5 text-[10px] font-mono font-bold"
                               title={meta.name}
                             >
-                              ✈ {meta.iataCode} · {meta.name}
+                              {meta.logoUrl ? (
+                                <img
+                                  src={meta.logoUrl}
+                                  alt={meta.name}
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                  className="w-4 h-4 rounded-md bg-white border border-slate-200/90 p-[1px] object-contain shrink-0"
+                                />
+                              ) : (
+                                <span>✈</span>
+                              )}
+                              <span>{meta.iataCode} · {meta.name}</span>
                             </span>
                           );
                         })()}

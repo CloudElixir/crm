@@ -8,7 +8,7 @@ import {
   resolveAirlineBrandMeta,
   searchMasterAirlines,
 } from '@/data/masterAirlines';
-import { handleImageFallbackError } from '@/utils/crmImageRegistry';
+import { resolveCrmImageUrl } from '@/utils/crmImageRegistry';
 
 export interface AirlineSelectComboboxProps {
   value: string;
@@ -41,6 +41,8 @@ export const AirlineSelectCombobox: React.FC<AirlineSelectComboboxProps> = ({
   const [searchTerm, setSearchTerm] = useState(value || '');
   const [isDirtyTyping, setIsDirtyTyping] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [inputLogoFailed, setInputLogoFailed] = useState(false);
+  const [brokenDropdownIds, setBrokenDropdownIds] = useState<Record<string, boolean>>({});
   const [coords, setCoords] = useState<{
     top: number;
     left: number;
@@ -55,6 +57,7 @@ export const AirlineSelectCombobox: React.FC<AirlineSelectComboboxProps> = ({
   const portalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setInputLogoFailed(false);
     if (!isOpen) {
       setSearchTerm(value || '');
       setIsDirtyTyping(false);
@@ -251,19 +254,23 @@ export const AirlineSelectCombobox: React.FC<AirlineSelectComboboxProps> = ({
                       }`}
                     >
                       <div className="min-w-0 flex items-center gap-2.5">
-                        {logoSrc ? (
-                          <img
-                            src={logoSrc}
-                            alt={airline.name}
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                            className="w-7 h-7 rounded-full object-cover border border-[#E2E8F0] dark:border-[#2B3554] bg-white shrink-0"
-                          />
+                        {logoSrc && !brokenDropdownIds[airline.id] ? (
+                          <span className="w-8 h-8 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                            <img
+                              src={resolveCrmImageUrl(logoSrc) || logoSrc}
+                              alt={airline.name}
+                              onError={() =>
+                                setBrokenDropdownIds((prev) =>
+                                  prev[airline.id] ? prev : { ...prev, [airline.id]: true }
+                                )
+                              }
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
                         ) : (
                           <span
                             style={{ backgroundColor: meta.brandColor }}
-                            className="w-7 h-7 rounded-full text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0 shadow-2xs"
+                            className="w-8 h-8 rounded-xl text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0 shadow-2xs"
                           >
                             {meta.iataCode}
                           </span>
@@ -302,17 +309,19 @@ export const AirlineSelectCombobox: React.FC<AirlineSelectComboboxProps> = ({
 
   return (
     <div ref={triggerRef} className={`relative ${className}`}>
-      {activeMeta?.logoUrl ? (
-        <img
-          src={activeMeta.logoUrl}
-          alt={activeMeta.name}
-          onError={(e) => handleImageFallbackError(e)}
-          className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full object-cover border border-[#E2E8F0]"
-        />
+      {activeMeta?.logoUrl && !inputLogoFailed ? (
+        <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white border border-slate-200/90 p-0.5 shadow-2xs flex items-center justify-center overflow-hidden">
+          <img
+            src={resolveCrmImageUrl(activeMeta.logoUrl) || activeMeta.logoUrl}
+            alt={activeMeta.name}
+            onError={() => setInputLogoFailed(true)}
+            className="w-full h-full object-contain"
+          />
+        </span>
       ) : activeMeta && value.trim() ? (
         <span
           style={{ backgroundColor: activeMeta.brandColor }}
-          className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-white font-mono text-[8.5px] font-bold flex items-center justify-center"
+          className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg text-white font-mono text-[8.5px] font-bold flex items-center justify-center shadow-2xs"
         >
           {activeMeta.iataCode}
         </span>
@@ -348,7 +357,7 @@ export const AirlineSelectCombobox: React.FC<AirlineSelectComboboxProps> = ({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         autoComplete="off"
-        className={`w-full bg-white dark:bg-[#151B2E] border border-[#E2E8F0] dark:border-[#26304D] text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#5B46F6] pl-8 pr-11 ${
+        className={`w-full bg-white dark:bg-[#151B2E] border border-[#E2E8F0] dark:border-[#26304D] text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#5B46F6] pl-10 pr-11 ${
           size === 'sm' ? 'py-1.5 text-[12px] rounded-xl' : 'py-2 text-[13px] rounded-xl'
         } ${inputClassName}`}
       />

@@ -15,32 +15,90 @@ export interface MasterHotelRecord {
   mealPlansCount: number;
   createdAt: string;
   imageUrl?: string | null;
+  imagePath?: string | null;
 }
 
 const HOSPITALITY_IMAGE_POOLS = {
+  cruise: ['/crmimage/hotels/luxury-cruise-ship.jpg'],
   houseboat: [
-    'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/hotels/kerala-houseboat-1.jpg',
+    '/crmimage/hotels/kerala-backwater-resort-1.jpg',
   ],
+  kashmirHouseboat: ['/crmimage/hotels/kashmir-houseboat-stay.jpg'],
+  heritagePalace: [
+    '/crmimage/hotels/rajasthan-palace-hotel.jpg',
+    '/crmimage/hotels/heritage-haveli-hotel.jpg',
+  ],
+  maldives: [
+    '/crmimage/hotels/maldives-overwater-resort.jpg',
+    '/crmimage/hotels/beach-resort-villa-1.jpg',
+  ],
+  mauritius: [
+    '/crmimage/hotels/mauritius-beach-resort.jpg',
+    '/crmimage/hotels/tropical-pool-resort-1.jpg',
+  ],
+  dubaiLuxury: [
+    '/crmimage/hotels/dubai-luxury-hotel.jpg',
+    '/crmimage/hotels/luxury-city-hotel-1.jpg',
+  ],
+  dubaiApartments: [
+    '/crmimage/hotels/dubai-city-apartments.jpg',
+    '/crmimage/hotels/luxury-city-hotel-2.jpg',
+  ],
+  abuDhabi: ['/crmimage/hotels/abudhabi-luxury-resort.jpg'],
+  qatar: ['/crmimage/hotels/qatar-luxury-hotel.jpg'],
+  oman: ['/crmimage/hotels/oman-coastal-resort.jpg'],
+  baku: ['/crmimage/hotels/baku-city-hotel.jpg'],
+  hongKong: ['/crmimage/hotels/hk-boutique-hotel.jpg'],
+  macau: ['/crmimage/hotels/macau-resort-hotel.jpg'],
+  singapore: [
+    '/crmimage/hotels/singapore-luxury-hotel.jpg',
+    '/crmimage/hotels/luxury-city-hotel-1.jpg',
+  ],
+  nepalKathmandu: ['/crmimage/hotels/nepal-kathmandu-hotel.jpg'],
+  nepalPokhara: ['/crmimage/hotels/nepal-pokhara-lodge.jpg'],
+  nepalMountain: ['/crmimage/hotels/nepal-mountain-hotel.jpg'],
+  bhutan: ['/crmimage/hotels/bhutan-mountain-lodge.jpg'],
+  vietnamHanoi: [
+    '/crmimage/hotels/vietnam-hanoi-hotel.jpg',
+    '/crmimage/hotels/boutique-suite-1.jpg',
+  ],
+  vietnamResort: [
+    '/crmimage/hotels/vietnam-resort-villa.jpg',
+    '/crmimage/hotels/tropical-pool-resort-1.jpg',
+  ],
+  bangkok: [
+    '/crmimage/hotels/bangkok-city-hotel.jpg',
+    '/crmimage/hotels/luxury-city-hotel-1.jpg',
+  ],
+  thailandResort: [
+    '/crmimage/hotels/thailand-beach-resort.jpg',
+    '/crmimage/hotels/tropical-pool-resort-1.jpg',
+  ],
+  malaysiaKl: ['/crmimage/hotels/malaysia-kl-hotel.jpg'],
+  sriLankaCoast: ['/crmimage/hotels/srilanka-coastal-hotel.jpg'],
+  italy: ['/crmimage/hotels/italy-rome-hotel.jpg'],
+  norway: ['/crmimage/hotels/norway-fjord-hotel.jpg'],
   beach: [
-    'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/hotels/tropical-pool-resort-1.jpg',
+    '/crmimage/hotels/resort-courtyard-pool-1.jpg',
+    '/crmimage/hotels/beach-resort-villa-1.jpg',
+    '/crmimage/hotels/mauritius-beach-resort.jpg',
   ],
   hill: [
-    'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1445019980597-93fa8acb246c?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/hotels/kashmir-grand-hotel.jpg',
+    '/crmimage/hotels/mountain-lodge-facade-1.jpg',
+    '/crmimage/hotels/hill-retreat-resort-1.jpg',
   ],
   cityLuxury: [
-    'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/hotels/luxury-city-hotel-1.jpg',
+    '/crmimage/hotels/luxury-city-hotel-2.jpg',
+    '/crmimage/hotels/boutique-suite-1.jpg',
   ],
   comfort: [
-    'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/hotels/modern-comfort-room-1.jpg',
+    '/crmimage/hotels/boutique-suite-1.jpg',
+    '/crmimage/hotels/hill-retreat-resort-1.jpg',
   ],
 };
 
@@ -52,41 +110,169 @@ function stableStringHash(value: string): number {
   return hash;
 }
 
+const REPLACED_HOTEL_IMAGE_BASENAMES = new Set([
+  'cruise_to_hote__1766211174.png',
+  'singapore_cruise_1766209380.png',
+  'golden_tulips_1766998428.jpg',
+  '1001234216_1791585974.jpg',
+  'default.jpg',
+  'default.jpeg',
+  'default.png',
+  'placeholder.jpg',
+  'placeholder.png',
+]);
+
+export function isDeprecatedOrStockHotelImage(url?: string | null): boolean {
+  const val = String(url || '').trim();
+  if (!val) return true;
+  if (/images\.unsplash\.com/i.test(val)) return true;
+  if (/^\/?assets\//i.test(val)) return true;
+  const cleanPath = val.split('?')[0].split('#')[0].replace(/\\/g, '/');
+  const base = (cleanPath.split('/').pop() || '').toLowerCase();
+  return REPLACED_HOTEL_IMAGE_FILENAMES_CHECK(base);
+}
+
+function REPLACED_HOTEL_IMAGE_FILENAMES_CHECK(base: string): boolean {
+  return REPLACED_HOTEL_IMAGE_BASENAMES.has(base);
+}
+
 export function resolveHospitalityFallbackImage(params: {
   hotelName?: string;
   city?: string;
   destination?: string;
   starCategory?: number;
 }): string {
-  const combined = `${params.hotelName || ''} ${params.city || ''} ${params.destination || ''}`.toLowerCase();
-  const seed = stableStringHash(`${params.hotelName || ''}|${params.city || ''}|${params.destination || ''}`);
+  const name = String(params.hotelName || '').toLowerCase();
+  const city = String(params.city || '').toLowerCase();
+  const dest = String(params.destination || '').toLowerCase();
+  const combined = `${name} ${city} ${dest}`.trim();
+  const seed = stableStringHash(`${name}|${city}|${dest}`);
+  const pick = (pool: string[]) => pool[seed % pool.length];
 
-  if (/(houseboat|boathouse|shikara|alleppey|alappuzha|kumarakom)/i.test(combined)) {
-    const pool = HOSPITALITY_IMAGE_POOLS.houseboat;
-    return pool[seed % pool.length];
+  if (/(star voyager|singapore-melaka|cruise|voyager|dream cruise)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.cruise);
+  }
+  if (/(houseboat|boathouse|shikara)/i.test(combined)) {
+    return /(kashmir|srinagar|dal lake|nigeen)/i.test(combined)
+      ? pick(HOSPITALITY_IMAGE_POOLS.kashmirHouseboat)
+      : pick(HOSPITALITY_IMAGE_POOLS.houseboat);
+  }
+  if (/(alleppey|alappuzha|kumarakom)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.houseboat);
+  }
+  if (/(macau|grand lapa)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.macau);
+  }
+  if (/(hong kong|kowloon|luxe manor|tsim sha tsui|causeway bay)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.hongKong);
+  }
+  if (/(abu dhabi|yas island)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.abuDhabi);
+  }
+  if (/(golden sands|apartment|apartments|residence|residences)/i.test(name) && /(dubai|uae)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.dubaiApartments);
+  }
+  if (/(dubai|deira|bur dubai|marina|jumeirah|sheikh zayed|uae)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.dubaiLuxury);
+  }
+  if (/(qatar|doha)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.qatar);
+  }
+  if (/(oman|muscat|salalah|nizwa)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.oman);
+  }
+  if (/(azerbaijan|baku|shahdag|gabala|guba)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.baku);
+  }
+  if (/maldives/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.maldives);
+  }
+  if (/(mauritius|seychelles)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.mauritius);
+  }
+  if (/singapore/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.singapore);
+  }
+  if (/(jomsom|mustang|nagarkot|chitwan|lumbini|damian|monalisa)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.nepalMountain);
+  }
+  if (/pokhara/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.nepalPokhara);
+  }
+  if (/(nepal|kathmandu|thamel|patna|mandala norling|le himalaya|lords prime)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.nepalKathmandu);
+  }
+  if (/(bhutan|paro|thimphu|punakha|phuentsholing)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.bhutan);
+  }
+  if (/(kashmir|srinagar|gulmarg|pahalgam|sonamarg|grand mir)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.hill);
+  }
+  if (/(hanoi|ho chi minh|saigon|halong)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.vietnamHanoi);
+  }
+  if (/(vietnam|phu quoc|da nang|hoi an|nha trang|dalat)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.vietnamResort);
+  }
+  if (/(bangkok|pattaya)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.bangkok);
+  }
+  if (/(thailand|phuket|krabi|phi phi|koh samui|chiang mai)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.thailandResort);
+  }
+  if (/(malaysia|kuala lumpur|langkawi|penang|genting)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.malaysiaKl);
+  }
+  if (/(sri lanka|colombo|bentota|galle|negombo|kandy|nuwara eliya)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.sriLankaCoast);
+  }
+  if (/(italy|rome|venice|florence|milan)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.italy);
+  }
+  if (/(norway|oslo|bergen|tromso|flam)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.norway);
+  }
+  if (/(rajasthan|jaipur|udaipur|jodhpur|jaisalmer|pushkar|palace|haveli)/i.test(combined)) {
+    return pick(HOSPITALITY_IMAGE_POOLS.heritagePalace);
   }
   if (
-    /(bali|ubud|seminyak|kuta|nusa dua|nusa penida|gili|canggu|jimbaran|uluwatu|phuket|krabi|phi phi|koh samui|pattaya|langkawi|andaman|havelock|neil|port blair|goa|maldives|mauritius|seychelles|phu quoc|nha trang|da nang|hoi an|bentota|galle|mirissa|kovalam|beach|lagoon|island|ocean|reef)/i.test(
+    /(bali|ubud|seminyak|kuta|nusa dua|nusa penida|gili|canggu|jimbaran|uluwatu|andaman|havelock|neil|port blair|goa|kovalam|beach|lagoon|island|ocean|reef)/i.test(
       combined
     )
   ) {
-    const pool = HOSPITALITY_IMAGE_POOLS.beach;
-    return pool[seed % pool.length];
+    return pick(HOSPITALITY_IMAGE_POOLS.beach);
   }
   if (
-    /(munnar|thekkady|wayanad|manali|shimla|dalhousie|dharamshala|kasol|kullu|srinagar|gulmarg|pahalgam|sonamarg|gangtok|darjeeling|lachung|pelling|kalimpong|shillong|cherrapunji|mussoorie|nainital|jim corbett|rishikesh|coorg|chikmagalur|ooty|kodaikanal|nuwara eliya|kandy|ella|bhutan|paro|thimphu|punakha|pokhara|mountain|valley|retreat|tea|forest|jungle|wild|wildlife|sanctuary)/i.test(
+    /(munnar|thekkady|wayanad|manali|shimla|dalhousie|dharamshala|kasol|kullu|gangtok|darjeeling|lachung|pelling|kalimpong|shillong|cherrapunji|mussoorie|nainital|jim corbett|rishikesh|coorg|chikmagalur|ooty|kodaikanal|mountain|valley|retreat|tea|forest|jungle|wild|wildlife|sanctuary)/i.test(
       combined
     )
   ) {
-    const pool = HOSPITALITY_IMAGE_POOLS.hill;
-    return pool[seed % pool.length];
+    return pick(HOSPITALITY_IMAGE_POOLS.hill);
   }
   if ((params.starCategory || 3) >= 4) {
-    const pool = HOSPITALITY_IMAGE_POOLS.cityLuxury;
-    return pool[seed % pool.length];
+    return pick(HOSPITALITY_IMAGE_POOLS.cityLuxury);
   }
-  const pool = HOSPITALITY_IMAGE_POOLS.comfort;
-  return pool[seed % pool.length];
+  return pick(HOSPITALITY_IMAGE_POOLS.comfort);
+}
+
+export function sanitizeHotelImageUrl(
+  rawUrl: string | null | undefined,
+  ctx: { hotelName?: string; city?: string; destination?: string; starCategory?: number },
+  authoritativeUrl?: string
+): string {
+  const resolved = resolveCrmImageUrl(rawUrl);
+  const auth = resolveCrmImageUrl(authoritativeUrl);
+  if (resolved && !isDeprecatedOrStockHotelImage(resolved)) {
+    if (
+      auth &&
+      normalizeLocationToken(ctx.hotelName || '').includes('golden sands hotel apartments') &&
+      /golden-sands-3-hotel-apartments-general/i.test(resolved)
+    ) {
+      return auth;
+    }
+    return resolved;
+  }
+  return auth || resolveHospitalityFallbackImage(ctx);
 }
 
 const DESTINATION_EQUIVALENTS: Record<string, string[]> = {
@@ -233,7 +419,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/resort-courtyard-pool-1.jpg",
+    "imagePath": "/crmimage/hotels/resort-courtyard-pool-1.jpg"
   },
   {
     "id": 179,
@@ -247,7 +435,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mauritius-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/mauritius-beach-resort.jpg"
   },
   {
     "id": 303,
@@ -261,7 +451,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 174,
@@ -275,7 +467,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 304,
@@ -289,7 +483,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 173,
@@ -303,7 +499,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/luxury-city-hotel-1.jpg",
+    "imagePath": "/crmimage/hotels/luxury-city-hotel-1.jpg"
   },
   {
     "id": 178,
@@ -317,7 +515,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/rajasthan-palace-hotel.jpg",
+    "imagePath": "/crmimage/hotels/rajasthan-palace-hotel.jpg"
   },
   {
     "id": 302,
@@ -331,7 +531,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 651,
@@ -345,7 +547,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 13:11:29"
+    "createdAt": "2026-11-12 13:11:29",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 652,
@@ -359,7 +563,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 15:07:40"
+    "createdAt": "2026-11-12 15:07:40",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 660,
@@ -373,7 +579,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-13 11:21:01"
+    "createdAt": "2026-11-13 11:21:01",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 123,
@@ -387,7 +595,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/baku-city-hotel.jpg",
+    "imagePath": "/crmimage/hotels/baku-city-hotel.jpg"
   },
   {
     "id": 154,
@@ -401,7 +611,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/baku-city-hotel.jpg",
+    "imagePath": "/crmimage/hotels/baku-city-hotel.jpg"
   },
   {
     "id": 387,
@@ -415,7 +627,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-05 11:20:30"
+    "createdAt": "2025-11-05 11:20:30",
+    "imageUrl": "/crmimage/hotels/bhutan-mountain-lodge.jpg",
+    "imagePath": "/crmimage/hotels/bhutan-mountain-lodge.jpg"
   },
   {
     "id": 386,
@@ -429,7 +643,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-05 11:19:15"
+    "createdAt": "2025-11-05 11:19:15",
+    "imageUrl": "/crmimage/hotels/bhutan-mountain-lodge.jpg",
+    "imagePath": "/crmimage/hotels/bhutan-mountain-lodge.jpg"
   },
   {
     "id": 355,
@@ -443,7 +659,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mauritius-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/mauritius-beach-resort.jpg"
   },
   {
     "id": 367,
@@ -457,7 +675,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/resort-courtyard-pool-1.jpg",
+    "imagePath": "/crmimage/hotels/resort-courtyard-pool-1.jpg"
   },
   {
     "id": 366,
@@ -471,7 +691,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mauritius-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/mauritius-beach-resort.jpg"
   },
   {
     "id": 357,
@@ -485,7 +707,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 356,
@@ -499,7 +723,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 206,
@@ -513,7 +739,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 211,
@@ -527,7 +755,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 207,
@@ -541,7 +771,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 208,
@@ -555,7 +787,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 209,
@@ -569,7 +803,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 210,
@@ -583,7 +819,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 212,
@@ -597,7 +835,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 217,
@@ -611,7 +851,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 220,
@@ -625,7 +867,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 219,
@@ -639,7 +883,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 214,
@@ -653,7 +899,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 215,
@@ -667,7 +915,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 216,
@@ -681,7 +931,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 213,
@@ -695,7 +947,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 218,
@@ -709,7 +963,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 654,
@@ -723,7 +979,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 15:27:27"
+    "createdAt": "2026-11-12 15:27:27",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 238,
@@ -737,7 +995,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 655,
@@ -751,7 +1011,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 15:58:16"
+    "createdAt": "2026-11-12 15:58:16",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 241,
@@ -765,7 +1027,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 243,
@@ -779,7 +1043,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 242,
@@ -793,7 +1059,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 240,
@@ -807,7 +1075,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 237,
@@ -821,7 +1091,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 239,
@@ -835,7 +1107,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 244,
@@ -849,7 +1123,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 559,
@@ -864,7 +1140,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-06-11 17:37:32",
-    "imageUrl": "/crmimage/hotel_1781179652_6a2aa50454d26.jpg"
+    "imageUrl": "/crmimage/hotel_1781179652_6a2aa50454d26.jpg",
+    "imagePath": "/crmimage/hotel_1781179652_6a2aa50454d26.jpg"
   },
   {
     "id": 669,
@@ -878,7 +1155,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-16 15:24:35"
+    "createdAt": "2026-11-16 15:24:35",
+    "imageUrl": "/crmimage/hotels/hk-boutique-hotel.jpg",
+    "imagePath": "/crmimage/hotels/hk-boutique-hotel.jpg"
   },
   {
     "id": 437,
@@ -892,7 +1171,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-12-03 11:33:44"
+    "createdAt": "2025-12-03 11:33:44",
+    "imageUrl": "/crmimage/hotels/hk-boutique-hotel.jpg",
+    "imagePath": "/crmimage/hotels/hk-boutique-hotel.jpg"
   },
   {
     "id": 296,
@@ -906,7 +1187,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hk-boutique-hotel.jpg",
+    "imagePath": "/crmimage/hotels/hk-boutique-hotel.jpg"
   },
   {
     "id": 558,
@@ -921,7 +1204,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-06-11 17:35:56",
-    "imageUrl": "/crmimage/hotel_1781179556_6a2aa4a4940b7.jpg"
+    "imageUrl": "/crmimage/hotel_1781179556_6a2aa4a4940b7.jpg",
+    "imagePath": "/crmimage/hotel_1781179556_6a2aa4a4940b7.jpg"
   },
   {
     "id": 305,
@@ -935,7 +1219,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hk-boutique-hotel.jpg",
+    "imagePath": "/crmimage/hotels/hk-boutique-hotel.jpg"
   },
   {
     "id": 345,
@@ -949,7 +1235,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hk-boutique-hotel.jpg",
+    "imagePath": "/crmimage/hotels/hk-boutique-hotel.jpg"
   },
   {
     "id": 436,
@@ -963,7 +1251,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-12-03 11:32:02"
+    "createdAt": "2025-12-03 11:32:02",
+    "imageUrl": "/crmimage/hotels/macau-resort-hotel.jpg",
+    "imagePath": "/crmimage/hotels/macau-resort-hotel.jpg"
   },
   {
     "id": 670,
@@ -977,7 +1267,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-16 15:25:32"
+    "createdAt": "2026-11-16 15:25:32",
+    "imageUrl": "/crmimage/hotels/macau-resort-hotel.jpg",
+    "imagePath": "/crmimage/hotels/macau-resort-hotel.jpg"
   },
   {
     "id": 668,
@@ -991,7 +1283,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-16 15:23:24"
+    "createdAt": "2026-11-16 15:23:24",
+    "imageUrl": "/crmimage/hotels/macau-resort-hotel.jpg",
+    "imagePath": "/crmimage/hotels/macau-resort-hotel.jpg"
   },
   {
     "id": 306,
@@ -1005,7 +1299,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/macau-resort-hotel.jpg",
+    "imagePath": "/crmimage/hotels/macau-resort-hotel.jpg"
   },
   {
     "id": 412,
@@ -1020,7 +1316,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-11-20 07:52:50",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_125649_1788852431.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_125649_1788852431.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_125649_1788852431.png"
   },
   {
     "id": 457,
@@ -1035,7 +1332,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-12-20 19:57:29",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_130423_1788852879.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_130423_1788852879.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_130423_1788852879.png"
   },
   {
     "id": 145,
@@ -1049,7 +1347,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 82,
@@ -1064,7 +1364,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_141929_1788857473.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_141929_1788857473.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_141929_1788857473.png"
   },
   {
     "id": 370,
@@ -1079,7 +1380,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-14 13:40:33",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142210_1788857635.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142210_1788857635.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142210_1788857635.png"
   },
   {
     "id": 199,
@@ -1094,7 +1396,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142428_1788857732.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142428_1788857732.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142428_1788857732.png"
   },
   {
     "id": 369,
@@ -1109,7 +1412,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-14 13:36:19",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142631_1788858002.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142631_1788858002.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142631_1788858002.png"
   },
   {
     "id": 200,
@@ -1124,7 +1428,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_143134_1788858205.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_143134_1788858205.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_143134_1788858205.png"
   },
   {
     "id": 143,
@@ -1139,7 +1444,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_143420_1788858351.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_143420_1788858351.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_143420_1788858351.png"
   },
   {
     "id": 191,
@@ -1154,7 +1460,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_143950_1788858602.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_143950_1788858602.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_143950_1788858602.png"
   },
   {
     "id": 201,
@@ -1169,7 +1476,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_144052_1788858720.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_144052_1788858720.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_144052_1788858720.png"
   },
   {
     "id": 414,
@@ -1184,7 +1492,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 10,
     "mealPlansCount": 0,
     "createdAt": "2025-11-20 08:01:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_144304_1788858831.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_144304_1788858831.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_144304_1788858831.png"
   },
   {
     "id": 50,
@@ -1199,7 +1508,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/private-villa-alam-puisi-id90-travel-discounts_1767745356.jpg"
+    "imageUrl": "/crmimage/private-villa-alam-puisi-id90-travel-discounts_1767745356.jpg",
+    "imagePath": "/crmimage/private-villa-alam-puisi-id90-travel-discounts_1767745356.jpg"
   },
   {
     "id": 116,
@@ -1214,7 +1524,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_144746_1788859157.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_144746_1788859157.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_144746_1788859157.png"
   },
   {
     "id": 54,
@@ -1229,7 +1540,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145040_1788859289.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145040_1788859289.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145040_1788859289.png"
   },
   {
     "id": 474,
@@ -1244,7 +1556,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-12-25 20:35:54",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145213_1788859408.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145213_1788859408.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145213_1788859408.png"
   },
   {
     "id": 35,
@@ -1259,7 +1572,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145411_1788859500.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145411_1788859500.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145411_1788859500.png"
   },
   {
     "id": 86,
@@ -1274,7 +1588,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_130145_1788852778.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_130145_1788852778.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_130145_1788852778.png"
   },
   {
     "id": 589,
@@ -1289,7 +1604,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-08-19 14:26:43",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145611_1788859689.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145611_1788859689.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145611_1788859689.png"
   },
   {
     "id": 32,
@@ -1304,7 +1620,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_150811_1788860380.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_150811_1788860380.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_150811_1788860380.png"
   },
   {
     "id": 34,
@@ -1319,7 +1636,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_151027_1788860495.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_151027_1788860495.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_151027_1788860495.png"
   },
   {
     "id": 39,
@@ -1334,7 +1652,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_151259_1788860664.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_151259_1788860664.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_151259_1788860664.png"
   },
   {
     "id": 56,
@@ -1349,7 +1668,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_151514_1788860779.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_151514_1788860779.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_151514_1788860779.png"
   },
   {
     "id": 186,
@@ -1364,7 +1684,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_151723_1788860896.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_151723_1788860896.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_151723_1788860896.png"
   },
   {
     "id": 435,
@@ -1379,7 +1700,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-02 23:28:17",
-    "imageUrl": "/crmimage/1-br-pool-villa-1_1765526401.jpg"
+    "imageUrl": "/crmimage/1-br-pool-villa-1_1765526401.jpg",
+    "imagePath": "/crmimage/1-br-pool-villa-1_1765526401.jpg"
   },
   {
     "id": 115,
@@ -1394,7 +1716,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_152831_1788861575.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_152831_1788861575.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_152831_1788861575.png"
   },
   {
     "id": 105,
@@ -1409,7 +1732,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153027_1788861713.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153027_1788861713.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153027_1788861713.png"
   },
   {
     "id": 67,
@@ -1424,7 +1748,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153240_1788861801.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153240_1788861801.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153240_1788861801.png"
   },
   {
     "id": 13,
@@ -1439,7 +1764,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142659_1788857892.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142659_1788857892.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142659_1788857892.png"
   },
   {
     "id": 119,
@@ -1454,7 +1780,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153543_1788862048.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153543_1788862048.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153543_1788862048.png"
   },
   {
     "id": 110,
@@ -1469,7 +1796,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153812_1788862207.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153812_1788862207.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153812_1788862207.png"
   },
   {
     "id": 429,
@@ -1484,7 +1812,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-11-27 15:36:12",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_154122_1788862334.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_154122_1788862334.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_154122_1788862334.png"
   },
   {
     "id": 361,
@@ -1499,7 +1828,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_154423_1788862583.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_154423_1788862583.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_154423_1788862583.png"
   },
   {
     "id": 3,
@@ -1514,7 +1844,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_154327_1788862429.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_154327_1788862429.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_154327_1788862429.png"
   },
   {
     "id": 107,
@@ -1529,7 +1860,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_154424_1788862546.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_154424_1788862546.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_154424_1788862546.png"
   },
   {
     "id": 114,
@@ -1544,7 +1876,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_154214_1788862400.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_154214_1788862400.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_154214_1788862400.png"
   },
   {
     "id": 5,
@@ -1559,7 +1892,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_125813_1788852568.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_125813_1788852568.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_125813_1788852568.png"
   },
   {
     "id": 413,
@@ -1574,7 +1908,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-11-20 07:56:41",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_125612_1788852429.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_125612_1788852429.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_125612_1788852429.png"
   },
   {
     "id": 120,
@@ -1589,7 +1924,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153923_1788862220.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153923_1788862220.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153923_1788862220.png"
   },
   {
     "id": 10,
@@ -1604,7 +1940,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153703_1788862035.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153703_1788862035.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153703_1788862035.png"
   },
   {
     "id": 77,
@@ -1619,7 +1956,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153316_1788861858.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153316_1788861858.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153316_1788861858.png"
   },
   {
     "id": 11,
@@ -1634,7 +1972,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_153015_1788861649.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_153015_1788861649.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_153015_1788861649.png"
   },
   {
     "id": 12,
@@ -1649,7 +1988,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_152828_1788861523.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_152828_1788861523.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_152828_1788861523.png"
   },
   {
     "id": 597,
@@ -1664,7 +2004,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-09-07 14:03:39",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_152607_1788861399.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_152607_1788861399.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_152607_1788861399.png"
   },
   {
     "id": 61,
@@ -1679,7 +2020,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_152350_1788861264.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_152350_1788861264.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_152350_1788861264.png"
   },
   {
     "id": 428,
@@ -1694,7 +2036,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-27 15:35:08",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_151229_1788860593.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_151229_1788860593.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_151229_1788860593.png"
   },
   {
     "id": 84,
@@ -1709,7 +2052,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_150929_1788860428.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_150929_1788860428.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_150929_1788860428.png"
   },
   {
     "id": 83,
@@ -1724,7 +2068,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_150643_1788860281.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_150643_1788860281.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_150643_1788860281.png"
   },
   {
     "id": 76,
@@ -1739,7 +2084,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/3691E01L_1767745278.jpg"
+    "imageUrl": "/crmimage/3691E01L_1767745278.jpg",
+    "imagePath": "/crmimage/3691E01L_1767745278.jpg"
   },
   {
     "id": 78,
@@ -1754,7 +2100,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_150256_1788860044.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_150256_1788860044.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_150256_1788860044.png"
   },
   {
     "id": 2,
@@ -1769,7 +2116,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145959_1788859880.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145959_1788859880.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145959_1788859880.png"
   },
   {
     "id": 55,
@@ -1784,7 +2132,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145727_1788859693.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145727_1788859693.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145727_1788859693.png"
   },
   {
     "id": 176,
@@ -1799,7 +2148,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_130357_1788852920.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_130357_1788852920.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_130357_1788852920.png"
   },
   {
     "id": 4,
@@ -1814,7 +2164,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_125845_1788852584.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_125845_1788852584.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_125845_1788852584.png"
   },
   {
     "id": 187,
@@ -1829,7 +2180,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145454_1788859536.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145454_1788859536.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145454_1788859536.png"
   },
   {
     "id": 284,
@@ -1844,7 +2196,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_145215_1788859395.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_145215_1788859395.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_145215_1788859395.png"
   },
   {
     "id": 30,
@@ -1859,7 +2212,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_144658_1788859036.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_144658_1788859036.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_144658_1788859036.png"
   },
   {
     "id": 29,
@@ -1874,7 +2228,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_144020_1788858677.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_144020_1788858677.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_144020_1788858677.png"
   },
   {
     "id": 40,
@@ -1889,7 +2244,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_143745_1788858477_1.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_143745_1788858477_1.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_143745_1788858477_1.png"
   },
   {
     "id": 85,
@@ -1904,7 +2260,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_143223_1788858211.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_143223_1788858211.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_143223_1788858211.png"
   },
   {
     "id": 598,
@@ -1919,7 +2276,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-09-07 14:16:48",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142953_1788858041.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142953_1788858041.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142953_1788858041.png"
   },
   {
     "id": 1,
@@ -1934,7 +2292,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_141857_1788857390.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_141857_1788857390.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_141857_1788857390.png"
   },
   {
     "id": 62,
@@ -1949,7 +2308,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142441_1788857709.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142441_1788857709.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142441_1788857709.png"
   },
   {
     "id": 66,
@@ -1964,7 +2324,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-08_142118_1788857547.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-08_142118_1788857547.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-08_142118_1788857547.png"
   },
   {
     "id": 79,
@@ -1978,7 +2339,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/italy-rome-hotel.jpg",
+    "imagePath": "/crmimage/hotels/italy-rome-hotel.jpg"
   },
   {
     "id": 297,
@@ -1992,7 +2355,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 665,
@@ -2006,7 +2371,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-13 17:31:43"
+    "createdAt": "2026-11-13 17:31:43",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 716,
@@ -2020,7 +2387,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 15:04:07"
+    "createdAt": "2026-11-27 15:04:07",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 717,
@@ -2034,7 +2403,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 15:21:29"
+    "createdAt": "2026-11-27 15:21:29",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 664,
@@ -2048,7 +2419,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-13 17:28:37"
+    "createdAt": "2026-11-13 17:28:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 544,
@@ -2063,7 +2436,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-05-08 16:11:58",
-    "imageUrl": "/crmimage/khyber__1778238235.png"
+    "imageUrl": "/crmimage/khyber__1778238235.png",
+    "imagePath": "/crmimage/khyber__1778238235.png"
   },
   {
     "id": 542,
@@ -2078,7 +2452,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-05-08 16:09:48",
-    "imageUrl": "/crmimage/Lalit_1778237919.png"
+    "imageUrl": "/crmimage/Lalit_1778237919.png",
+    "imagePath": "/crmimage/Lalit_1778237919.png"
   },
   {
     "id": 137,
@@ -2092,7 +2467,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 193,
@@ -2106,7 +2483,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 134,
@@ -2120,7 +2499,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 698,
@@ -2134,7 +2515,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-25 09:07:07"
+    "createdAt": "2026-11-25 09:07:07",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 192,
@@ -2148,7 +2531,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 136,
@@ -2162,7 +2547,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 659,
@@ -2176,7 +2563,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 22:18:46"
+    "createdAt": "2026-11-12 22:18:46",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 581,
@@ -2190,7 +2579,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-07-28 13:20:03"
+    "createdAt": "2026-07-28 13:20:03",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 658,
@@ -2204,7 +2595,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 22:15:48"
+    "createdAt": "2026-11-12 22:15:48",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 133,
@@ -2218,7 +2611,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 722,
@@ -2232,7 +2627,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-29 11:56:34"
+    "createdAt": "2026-11-29 11:56:34",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 543,
@@ -2247,7 +2644,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-05-08 16:10:35",
-    "imageUrl": "/crmimage/Lalit_1778238572.png"
+    "imageUrl": "/crmimage/Lalit_1778238572.png",
+    "imagePath": "/crmimage/Lalit_1778238572.png"
   },
   {
     "id": 545,
@@ -2262,7 +2660,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-05-08 16:12:56",
-    "imageUrl": "/crmimage/taj__1778238344.png"
+    "imageUrl": "/crmimage/taj__1778238344.png",
+    "imagePath": "/crmimage/taj__1778238344.png"
   },
   {
     "id": 135,
@@ -2276,7 +2675,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 580,
@@ -2290,7 +2691,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-07-28 13:14:35"
+    "createdAt": "2026-07-28 13:14:35",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 194,
@@ -2304,7 +2707,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 697,
@@ -2318,7 +2723,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-25 09:05:39"
+    "createdAt": "2026-11-25 09:05:39",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 657,
@@ -2332,7 +2739,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 22:12:37"
+    "createdAt": "2026-11-12 22:12:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 132,
@@ -2346,7 +2755,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 582,
@@ -2360,7 +2771,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-07-28 13:20:30"
+    "createdAt": "2026-07-28 13:20:30",
+    "imageUrl": "/crmimage/hotels/kashmir-houseboat-stay.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-houseboat-stay.jpg"
   },
   {
     "id": 683,
@@ -2375,7 +2788,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-11-17 16:40:35",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.39______PM_1794913835.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.39______PM_1794913835.png",
+    "imagePath": "/crmimage/Image_17-11-26_at_4.39______PM_1794913835.png"
   },
   {
     "id": 682,
@@ -2390,7 +2804,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 1,
     "createdAt": "2026-11-17 16:24:46",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.22______PM_1794912886.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.22______PM_1794912886.png",
+    "imagePath": "/crmimage/Image_17-11-26_at_4.22______PM_1794912886.png"
   },
   {
     "id": 681,
@@ -2405,7 +2820,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2026-11-17 16:21:57",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.16______PM_1794912717.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.16______PM_1794912717.png",
+    "imagePath": "/crmimage/Image_17-11-26_at_4.16______PM_1794912717.png"
   },
   {
     "id": 679,
@@ -2420,7 +2836,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 1,
     "createdAt": "2026-11-17 16:05:02",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.04______PM_1794911702.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.04______PM_1794911702.png",
+    "imagePath": "/crmimage/Image_17-11-26_at_4.04______PM_1794911702.png"
   },
   {
     "id": 678,
@@ -2435,7 +2852,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 1,
     "createdAt": "2026-11-17 15:57:21",
-    "imageUrl": "/crmimage/Image_17-11-26_at_3.57______PM_1794911241.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_3.57______PM_1794911241.png",
+    "imagePath": "/crmimage/Image_17-11-26_at_3.57______PM_1794911241.png"
   },
   {
     "id": 680,
@@ -2450,7 +2868,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2026-11-17 16:09:09",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.11______PM_1794912120.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.11______PM_1794912120.png",
+    "imagePath": "/crmimage/Image_17-11-26_at_4.11______PM_1794912120.png"
   },
   {
     "id": 700,
@@ -2464,7 +2883,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-25 10:34:40"
+    "createdAt": "2026-11-25 10:34:40",
+    "imageUrl": "/crmimage/hotels/kerala-houseboat-1.jpg",
+    "imagePath": "/crmimage/hotels/kerala-houseboat-1.jpg"
   },
   {
     "id": 346,
@@ -2478,7 +2899,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kerala-houseboat-1.jpg",
+    "imagePath": "/crmimage/hotels/kerala-houseboat-1.jpg"
   },
   {
     "id": 347,
@@ -2492,7 +2915,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kerala-houseboat-1.jpg",
+    "imagePath": "/crmimage/hotels/kerala-houseboat-1.jpg"
   },
   {
     "id": 708,
@@ -2506,7 +2931,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 16:12:23"
+    "createdAt": "2026-11-26 16:12:23",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 709,
@@ -2520,7 +2947,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 16:14:04"
+    "createdAt": "2026-11-26 16:14:04",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 128,
@@ -2534,7 +2963,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 131,
@@ -2548,7 +2979,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 125,
@@ -2562,7 +2995,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 124,
@@ -2576,7 +3011,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 699,
@@ -2590,7 +3027,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-25 10:32:15"
+    "createdAt": "2026-11-25 10:32:15",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 6,
@@ -2604,7 +3043,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 127,
@@ -2618,7 +3059,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 130,
@@ -2632,7 +3075,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 129,
@@ -2646,7 +3091,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 126,
@@ -2660,7 +3107,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 622,
@@ -2674,7 +3123,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-08 19:02:18"
+    "createdAt": "2026-10-08 19:02:18",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 480,
@@ -2689,7 +3140,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-12-31 12:10:07",
-    "imageUrl": "/crmimage/Berjaya_1769516884.png"
+    "imageUrl": "/crmimage/Berjaya_1769516884.png",
+    "imagePath": "/crmimage/Berjaya_1769516884.png"
   },
   {
     "id": 403,
@@ -2704,7 +3156,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-11-14 17:13:35",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_152606_1788515786.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_152606_1788515786.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_152606_1788515786.png"
   },
   {
     "id": 536,
@@ -2719,7 +3172,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-04-07 15:55:39",
-    "imageUrl": "/crmimage/ION_1775558716.png"
+    "imageUrl": "/crmimage/ION_1775558716.png",
+    "imagePath": "/crmimage/ION_1775558716.png"
   },
   {
     "id": 503,
@@ -2734,7 +3188,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-07 12:04:53",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_153352_1788516377.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_153352_1788516377.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_153352_1788516377.png"
   },
   {
     "id": 624,
@@ -2748,7 +3203,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-09 16:31:46"
+    "createdAt": "2026-10-09 16:31:46",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 644,
@@ -2762,7 +3219,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-11 15:38:57"
+    "createdAt": "2026-11-11 15:38:57",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 46,
@@ -2777,7 +3236,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Sunway_putra_1767003248.png"
+    "imageUrl": "/crmimage/Sunway_putra_1767003248.png",
+    "imagePath": "/crmimage/Sunway_putra_1767003248.png"
   },
   {
     "id": 492,
@@ -2792,7 +3252,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-01-16 13:34:30",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_154334_1788516869.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_154334_1788516869.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_154334_1788516869.png"
   },
   {
     "id": 532,
@@ -2807,7 +3268,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-03-25 11:44:21",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_151746_1788515477.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_151746_1788515477.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_151746_1788515477.png"
   },
   {
     "id": 33,
@@ -2822,7 +3284,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_154557_1788517190.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_154557_1788517190.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_154557_1788517190.png"
   },
   {
     "id": 423,
@@ -2837,7 +3300,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-11-22 11:58:01",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_155600_1788517677.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_155600_1788517677.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_155600_1788517677.png"
   },
   {
     "id": 531,
@@ -2852,7 +3316,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-03-25 11:41:59",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_160300_1788517995.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_160300_1788517995.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_160300_1788517995.png"
   },
   {
     "id": 92,
@@ -2867,7 +3332,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_160436_1788518203.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_160436_1788518203.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_160436_1788518203.png"
   },
   {
     "id": 100,
@@ -2882,7 +3348,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_160901_1788518515.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_160901_1788518515.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_160901_1788518515.png"
   },
   {
     "id": 702,
@@ -2896,7 +3363,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 11:15:04"
+    "createdAt": "2026-11-26 11:15:04",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 202,
@@ -2911,7 +3380,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_161604_1788518775.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_161604_1788518775.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_161604_1788518775.png"
   },
   {
     "id": 14,
@@ -2926,7 +3396,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_162717_1788519483.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_162717_1788519483.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_162717_1788519483.png"
   },
   {
     "id": 372,
@@ -2941,7 +3412,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-10-22 11:16:55",
-    "imageUrl": "/crmimage/Verdant_hill_1767002982.png"
+    "imageUrl": "/crmimage/Verdant_hill_1767002982.png",
+    "imagePath": "/crmimage/Verdant_hill_1767002982.png"
   },
   {
     "id": 340,
@@ -2956,7 +3428,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_162905_1788519767.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_162905_1788519767.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_162905_1788519767.png"
   },
   {
     "id": 689,
@@ -2970,7 +3443,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-21 12:13:32"
+    "createdAt": "2026-11-21 12:13:32",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 41,
@@ -2985,7 +3460,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_163734_1788520068.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_163734_1788520068.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_163734_1788520068.png"
   },
   {
     "id": 47,
@@ -3000,7 +3476,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_163849_1788520303.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_163849_1788520303.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_163849_1788520303.png"
   },
   {
     "id": 19,
@@ -3015,7 +3492,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_164314_1788520447.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_164314_1788520447.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_164314_1788520447.png"
   },
   {
     "id": 390,
@@ -3030,7 +3508,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 2,
     "createdAt": "2025-11-12 12:35:30",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_164652_1788520634.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_164652_1788520634.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_164652_1788520634.png"
   },
   {
     "id": 396,
@@ -3045,7 +3524,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-11-13 13:04:41",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_164938_1788520892.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_164938_1788520892.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_164938_1788520892.png"
   },
   {
     "id": 496,
@@ -3060,7 +3540,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-01-24 10:52:07",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_161705_1788518995.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_161705_1788518995.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_161705_1788518995.png"
   },
   {
     "id": 475,
@@ -3075,7 +3556,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-12-27 14:05:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_165235_1788521085.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_165235_1788521085.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_165235_1788521085.png"
   },
   {
     "id": 93,
@@ -3090,7 +3572,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bayview_1770359265.png"
+    "imageUrl": "/crmimage/Bayview_1770359265.png",
+    "imagePath": "/crmimage/Bayview_1770359265.png"
   },
   {
     "id": 203,
@@ -3105,7 +3588,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Berjaya_1775558997.png"
+    "imageUrl": "/crmimage/Berjaya_1775558997.png",
+    "imagePath": "/crmimage/Berjaya_1775558997.png"
   },
   {
     "id": 533,
@@ -3120,7 +3604,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-03-25 11:44:50",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_170652_1788521988.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_170652_1788521988.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_170652_1788521988.png"
   },
   {
     "id": 530,
@@ -3135,7 +3620,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-03-22 10:53:18",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_171112_1788522180.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_171112_1788522180.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_171112_1788522180.png"
   },
   {
     "id": 703,
@@ -3149,7 +3635,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 11:15:54"
+    "createdAt": "2026-11-26 11:15:54",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 593,
@@ -3164,7 +3652,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2026-09-03 18:20:48",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_171444_1788522301.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_171444_1788522301.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_171444_1788522301.png"
   },
   {
     "id": 449,
@@ -3179,7 +3668,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-08 11:25:04",
-    "imageUrl": "/crmimage/Century_1770359195.png"
+    "imageUrl": "/crmimage/Century_1770359195.png",
+    "imagePath": "/crmimage/Century_1770359195.png"
   },
   {
     "id": 529,
@@ -3194,7 +3684,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-03-18 10:27:17",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_172226_1788522844.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_172226_1788522844.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_172226_1788522844.png"
   },
   {
     "id": 464,
@@ -3209,7 +3700,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-22 19:07:05",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_172515_1788523077.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_172515_1788523077.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_172515_1788523077.png"
   },
   {
     "id": 44,
@@ -3224,7 +3716,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_171153_1788522133.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_171153_1788522133.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_171153_1788522133.png"
   },
   {
     "id": 499,
@@ -3239,7 +3732,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-02-06 11:45:17",
-    "imageUrl": "/crmimage/Resorts_World_1770359038.png"
+    "imageUrl": "/crmimage/Resorts_World_1770359038.png",
+    "imagePath": "/crmimage/Resorts_World_1770359038.png"
   },
   {
     "id": 650,
@@ -3253,7 +3747,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 11:22:07"
+    "createdAt": "2026-11-12 11:22:07",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 375,
@@ -3268,7 +3764,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-25 16:12:27",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_173123_1788523350.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_173123_1788523350.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_173123_1788523350.png"
   },
   {
     "id": 402,
@@ -3283,7 +3780,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-14 17:12:57",
-    "imageUrl": "/crmimage/Wings_1770359130.png"
+    "imageUrl": "/crmimage/Wings_1770359130.png",
+    "imagePath": "/crmimage/Wings_1770359130.png"
   },
   {
     "id": 332,
@@ -3298,7 +3796,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_173431_1788523691.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_173431_1788523691.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_173431_1788523691.png"
   },
   {
     "id": 376,
@@ -3313,7 +3812,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-25 16:18:53",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_171840_1788522673.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_171840_1788522673.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_171840_1788522673.png"
   },
   {
     "id": 9,
@@ -3328,7 +3828,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_172646_1788523205.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_172646_1788523205.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_172646_1788523205.png"
   },
   {
     "id": 20,
@@ -3343,7 +3844,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_172353_1788522896.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_172353_1788522896.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_172353_1788522896.png"
   },
   {
     "id": 504,
@@ -3358,7 +3860,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-02-07 12:05:23",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_172112_1788522687.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_172112_1788522687.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_172112_1788522687.png"
   },
   {
     "id": 469,
@@ -3373,7 +3876,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-23 17:59:29",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_171557_1788522472.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_171557_1788522472.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_171557_1788522472.png"
   },
   {
     "id": 642,
@@ -3387,7 +3891,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-05 14:44:19"
+    "createdAt": "2026-11-05 14:44:19",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 641,
@@ -3401,7 +3907,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-05 12:14:45"
+    "createdAt": "2026-11-05 12:14:45",
+    "imageUrl": "/crmimage/hotels/malaysia-kl-hotel.jpg",
+    "imagePath": "/crmimage/hotels/malaysia-kl-hotel.jpg"
   },
   {
     "id": 590,
@@ -3416,7 +3924,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-08-20 19:16:36",
-    "imageUrl": "/crmimage/hotel_590_1787234065.jpg"
+    "imageUrl": "/crmimage/hotel_590_1787234065.jpg",
+    "imagePath": "/crmimage/hotel_590_1787234065.jpg"
   },
   {
     "id": 101,
@@ -3430,7 +3939,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 4,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 183,
@@ -3444,7 +3955,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 112,
@@ -3458,7 +3971,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/maldives-overwater-resort.jpg",
+    "imagePath": "/crmimage/hotels/maldives-overwater-resort.jpg"
   },
   {
     "id": 102,
@@ -3472,7 +3987,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 6,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/maldives-overwater-resort.jpg",
+    "imagePath": "/crmimage/hotels/maldives-overwater-resort.jpg"
   },
   {
     "id": 138,
@@ -3486,7 +4003,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 69,
@@ -3500,7 +4019,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/maldives-overwater-resort.jpg",
+    "imagePath": "/crmimage/hotels/maldives-overwater-resort.jpg"
   },
   {
     "id": 68,
@@ -3514,7 +4035,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 103,
@@ -3528,7 +4051,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/maldives-overwater-resort.jpg",
+    "imagePath": "/crmimage/hotels/maldives-overwater-resort.jpg"
   },
   {
     "id": 142,
@@ -3542,7 +4067,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 5,
     "mealPlansCount": 3,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 104,
@@ -3556,7 +4083,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 2,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/beach-resort-villa-1.jpg",
+    "imagePath": "/crmimage/hotels/beach-resort-villa-1.jpg"
   },
   {
     "id": 87,
@@ -3570,7 +4099,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mauritius-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/mauritius-beach-resort.jpg"
   },
   {
     "id": 277,
@@ -3584,7 +4115,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mauritius-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/mauritius-beach-resort.jpg"
   },
   {
     "id": 663,
@@ -3598,7 +4131,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-13 11:29:30"
+    "createdAt": "2026-11-13 11:29:30",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 661,
@@ -3612,7 +4147,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-13 11:22:26"
+    "createdAt": "2026-11-13 11:22:26",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 662,
@@ -3626,7 +4163,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-13 11:25:33"
+    "createdAt": "2026-11-13 11:25:33",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 653,
@@ -3640,7 +4179,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 15:09:25"
+    "createdAt": "2026-11-12 15:09:25",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 420,
@@ -3654,7 +4195,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-20 09:14:10"
+    "createdAt": "2025-11-20 09:14:10",
+    "imageUrl": "/crmimage/hotels/nepal-mountain-hotel.jpg",
+    "imagePath": "/crmimage/hotels/nepal-mountain-hotel.jpg"
   },
   {
     "id": 416,
@@ -3668,7 +4211,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-20 09:12:57"
+    "createdAt": "2025-11-20 09:12:57",
+    "imageUrl": "/crmimage/hotels/nepal-kathmandu-hotel.jpg",
+    "imagePath": "/crmimage/hotels/nepal-kathmandu-hotel.jpg"
   },
   {
     "id": 415,
@@ -3682,7 +4227,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-20 09:12:41"
+    "createdAt": "2025-11-20 09:12:41",
+    "imageUrl": "/crmimage/hotels/nepal-kathmandu-hotel.jpg",
+    "imagePath": "/crmimage/hotels/nepal-kathmandu-hotel.jpg"
   },
   {
     "id": 417,
@@ -3696,7 +4243,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-20 09:13:14"
+    "createdAt": "2025-11-20 09:13:14",
+    "imageUrl": "/crmimage/hotels/nepal-kathmandu-hotel.jpg",
+    "imagePath": "/crmimage/hotels/nepal-kathmandu-hotel.jpg"
   },
   {
     "id": 418,
@@ -3710,7 +4259,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-20 09:13:38"
+    "createdAt": "2025-11-20 09:13:38",
+    "imageUrl": "/crmimage/hotels/nepal-pokhara-lodge.jpg",
+    "imagePath": "/crmimage/hotels/nepal-pokhara-lodge.jpg"
   },
   {
     "id": 419,
@@ -3724,7 +4275,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-11-20 09:13:54"
+    "createdAt": "2025-11-20 09:13:54",
+    "imageUrl": "/crmimage/hotels/nepal-pokhara-lodge.jpg",
+    "imagePath": "/crmimage/hotels/nepal-pokhara-lodge.jpg"
   },
   {
     "id": 222,
@@ -3738,7 +4291,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 225,
@@ -3752,7 +4307,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 229,
@@ -3766,7 +4323,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 228,
@@ -3780,7 +4339,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 226,
@@ -3794,7 +4355,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 4,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 227,
@@ -3808,7 +4371,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 224,
@@ -3822,7 +4387,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 223,
@@ -3836,7 +4403,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 221,
@@ -3850,7 +4419,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 278,
@@ -3864,7 +4435,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/oman-coastal-resort.jpg",
+    "imagePath": "/crmimage/hotels/oman-coastal-resort.jpg"
   },
   {
     "id": 236,
@@ -3878,7 +4451,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 232,
@@ -3892,7 +4467,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 235,
@@ -3906,7 +4483,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 4,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 233,
@@ -3920,7 +4499,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 234,
@@ -3934,7 +4515,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 230,
@@ -3948,7 +4531,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 231,
@@ -3962,7 +4547,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 279,
@@ -3976,7 +4563,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 591,
@@ -3990,7 +4579,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-08-31 07:44:02"
+    "createdAt": "2026-08-31 07:44:02",
+    "imageUrl": "/crmimage/hotels/norway-fjord-hotel.jpg",
+    "imagePath": "/crmimage/hotels/norway-fjord-hotel.jpg"
   },
   {
     "id": 189,
@@ -4004,7 +4595,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/oman-coastal-resort.jpg",
+    "imagePath": "/crmimage/hotels/oman-coastal-resort.jpg"
   },
   {
     "id": 188,
@@ -4018,7 +4611,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/oman-coastal-resort.jpg",
+    "imagePath": "/crmimage/hotels/oman-coastal-resort.jpg"
   },
   {
     "id": 528,
@@ -4033,7 +4628,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-03-02 12:24:25",
-    "imageUrl": "/crmimage/Radisson_1772435132.png"
+    "imageUrl": "/crmimage/Radisson_1772435132.png",
+    "imagePath": "/crmimage/Radisson_1772435132.png"
   },
   {
     "id": 527,
@@ -4048,7 +4644,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-03-02 12:23:39",
-    "imageUrl": "/crmimage/Central_1772435154.png"
+    "imageUrl": "/crmimage/Central_1772435154.png",
+    "imagePath": "/crmimage/Central_1772435154.png"
   },
   {
     "id": 282,
@@ -4062,7 +4659,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/rajasthan-palace-hotel.jpg",
+    "imagePath": "/crmimage/hotels/rajasthan-palace-hotel.jpg"
   },
   {
     "id": 283,
@@ -4076,7 +4675,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 636,
@@ -4090,7 +4691,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-30 12:48:52"
+    "createdAt": "2026-10-30 12:48:52",
+    "imageUrl": "/crmimage/hotels/rajasthan-palace-hotel.jpg",
+    "imagePath": "/crmimage/hotels/rajasthan-palace-hotel.jpg"
   },
   {
     "id": 281,
@@ -4104,7 +4707,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 90,
@@ -4118,7 +4723,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 91,
@@ -4132,7 +4739,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 280,
@@ -4146,7 +4755,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 290,
@@ -4160,7 +4771,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 89,
@@ -4174,7 +4787,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 287,
@@ -4188,7 +4803,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/rajasthan-palace-hotel.jpg",
+    "imagePath": "/crmimage/hotels/rajasthan-palace-hotel.jpg"
   },
   {
     "id": 88,
@@ -4202,7 +4819,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 311,
@@ -4216,7 +4835,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/rajasthan-palace-hotel.jpg",
+    "imagePath": "/crmimage/hotels/rajasthan-palace-hotel.jpg"
   },
   {
     "id": 288,
@@ -4230,7 +4851,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 289,
@@ -4244,7 +4867,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/rajasthan-palace-hotel.jpg",
+    "imagePath": "/crmimage/hotels/rajasthan-palace-hotel.jpg"
   },
   {
     "id": 637,
@@ -4258,7 +4883,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 0,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-30 13:24:39"
+    "createdAt": "2026-10-30 13:24:39",
+    "imageUrl": "/crmimage/hotels/heritage-haveli-hotel.jpg",
+    "imagePath": "/crmimage/hotels/heritage-haveli-hotel.jpg"
   },
   {
     "id": 310,
@@ -4272,7 +4899,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 15,
@@ -4287,7 +4916,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Singapore_cruise_1766209380.png"
+    "imageUrl": "/crmimage/hotels/luxury-cruise-ship.jpg",
+    "imagePath": "/crmimage/hotels/luxury-cruise-ship.jpg"
   },
   {
     "id": 307,
@@ -4302,7 +4932,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 7,
     "mealPlansCount": 3,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sightseeing_1783673664_6a50b340ba617.png"
+    "imageUrl": "/crmimage/sightseeing_1783673664_6a50b340ba617.png",
+    "imagePath": "/crmimage/sightseeing_1783673664_6a50b340ba617.png"
   },
   {
     "id": 645,
@@ -4317,7 +4948,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-11-11 15:57:19",
-    "imageUrl": "/crmimage/cruise_to_hote__1766211174.png"
+    "imageUrl": "/crmimage/hotels/luxury-cruise-ship.jpg",
+    "imagePath": "/crmimage/hotels/luxury-cruise-ship.jpg"
   },
   {
     "id": 647,
@@ -4332,7 +4964,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-11-11 17:02:31",
-    "imageUrl": "/crmimage/marina_sands_and_gardens_1766126468.png"
+    "imageUrl": "/crmimage/marina_sands_and_gardens_1766126468.png",
+    "imagePath": "/crmimage/marina_sands_and_gardens_1766126468.png"
   },
   {
     "id": 595,
@@ -4347,7 +4980,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-09-03 19:47:41",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_144816_1788513999.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_144816_1788513999.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_144816_1788513999.png"
   },
   {
     "id": 571,
@@ -4362,7 +4996,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-07-10 14:22:31",
-    "imageUrl": "/crmimage/hotel_1783673551_6a50b2cfa423a.png"
+    "imageUrl": "/crmimage/hotel_1783673551_6a50b2cfa423a.png",
+    "imagePath": "/crmimage/hotel_1783673551_6a50b2cfa423a.png"
   },
   {
     "id": 646,
@@ -4376,7 +5011,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-11 16:01:51"
+    "createdAt": "2026-11-11 16:01:51",
+    "imageUrl": "/crmimage/hotels/singapore-luxury-hotel.jpg",
+    "imagePath": "/crmimage/hotels/singapore-luxury-hotel.jpg"
   },
   {
     "id": 479,
@@ -4391,7 +5028,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-31 12:09:34",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_151021_1788515091.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_151021_1788515091.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_151021_1788515091.png"
   },
   {
     "id": 497,
@@ -4406,7 +5044,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-05 13:28:32",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_150001_1788514634.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_150001_1788514634.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_150001_1788514634.png"
   },
   {
     "id": 121,
@@ -4421,7 +5060,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Orchard_1780900701.png"
+    "imageUrl": "/crmimage/Orchard_1780900701.png",
+    "imagePath": "/crmimage/Orchard_1780900701.png"
   },
   {
     "id": 594,
@@ -4436,7 +5076,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-09-03 19:46:49",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_151958_1788515641.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_151958_1788515641.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_151958_1788515641.png"
   },
   {
     "id": 607,
@@ -4451,7 +5092,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 16:03:24",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_160115_1790591604.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_160115_1790591604.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_160115_1790591604.png"
   },
   {
     "id": 610,
@@ -4466,7 +5108,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 16:15:04",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_161039_1790592304.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_161039_1790592304.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_161039_1790592304.png"
   },
   {
     "id": 611,
@@ -4481,7 +5124,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 16:17:58",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_161624_1790592478.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_161624_1790592478.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_161624_1790592478.png"
   },
   {
     "id": 688,
@@ -4495,7 +5139,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-21 12:08:21"
+    "createdAt": "2026-11-21 12:08:21",
+    "imageUrl": "/crmimage/hotels/singapore-luxury-hotel.jpg",
+    "imagePath": "/crmimage/hotels/singapore-luxury-hotel.jpg"
   },
   {
     "id": 501,
@@ -4510,7 +5156,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-02-06 22:10:04",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_152801_1788516087.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_152801_1788516087.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_152801_1788516087.png"
   },
   {
     "id": 45,
@@ -4525,7 +5172,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_153355_1788516467.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_153355_1788516467.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_153355_1788516467.png"
   },
   {
     "id": 43,
@@ -4540,7 +5188,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_boss_1773809343.png"
+    "imageUrl": "/crmimage/Hotel_boss_1773809343.png",
+    "imagePath": "/crmimage/Hotel_boss_1773809343.png"
   },
   {
     "id": 609,
@@ -4555,7 +5204,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 16:08:56",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_160712_1790591936.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_160712_1790591936.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_160712_1790591936.png"
   },
   {
     "id": 606,
@@ -4570,7 +5220,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 15:59:47",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_155743_1790591387.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_155743_1790591387.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_155743_1790591387.png"
   },
   {
     "id": 502,
@@ -4585,7 +5236,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-02-07 11:34:36",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_154312_1788516955.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_154312_1788516955.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_154312_1788516955.png"
   },
   {
     "id": 122,
@@ -4600,7 +5252,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_154843_1788517365.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_154843_1788517365.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_154843_1788517365.png"
   },
   {
     "id": 42,
@@ -4615,7 +5268,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_163250_1788520033.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_163250_1788520033.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_163250_1788520033.png"
   },
   {
     "id": 365,
@@ -4630,7 +5284,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_155751_1788517809.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_155751_1788517809.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_155751_1788517809.png"
   },
   {
     "id": 467,
@@ -4645,7 +5300,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-23 15:27:49",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_160324_1788518203.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_160324_1788518203.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_160324_1788518203.png"
   },
   {
     "id": 554,
@@ -4660,7 +5316,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-06-08 11:55:22",
-    "imageUrl": "/crmimage/Novotel_1780900588.png"
+    "imageUrl": "/crmimage/Novotel_1780900588.png",
+    "imagePath": "/crmimage/Novotel_1780900588.png"
   },
   {
     "id": 612,
@@ -4675,7 +5332,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 16:21:43",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_161937_1790592703.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_161937_1790592703.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_161937_1790592703.png"
   },
   {
     "id": 7,
@@ -4690,7 +5348,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_161009_1788518578.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_161009_1788518578.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_161009_1788518578.png"
   },
   {
     "id": 608,
@@ -4705,7 +5364,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-09-28 16:06:23",
-    "imageUrl": "/crmimage/Screenshot_2026-09-28_160509_1790591783.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-28_160509_1790591783.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-28_160509_1790591783.png"
   },
   {
     "id": 185,
@@ -4720,7 +5380,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_161506_1788518862.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_161506_1788518862.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_161506_1788518862.png"
   },
   {
     "id": 364,
@@ -4735,7 +5396,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_162405_1788519272.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_162405_1788519272.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_162405_1788519272.png"
   },
   {
     "id": 602,
@@ -4750,7 +5412,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-09-19 09:22:05",
-    "imageUrl": "/crmimage/WhatsApp_Image_2026-09-28_at_4.01.40_PM_1790591521.jpeg"
+    "imageUrl": "/crmimage/WhatsApp_Image_2026-09-28_at_4.01.40_PM_1790591521.jpeg",
+    "imagePath": "/crmimage/WhatsApp_Image_2026-09-28_at_4.01.40_PM_1790591521.jpeg"
   },
   {
     "id": 623,
@@ -4764,7 +5427,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-09 15:30:40"
+    "createdAt": "2026-10-09 15:30:40",
+    "imageUrl": "/crmimage/hotels/singapore-luxury-hotel.jpg",
+    "imagePath": "/crmimage/hotels/singapore-luxury-hotel.jpg"
   },
   {
     "id": 141,
@@ -4779,7 +5444,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_162550_1788519666.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_162550_1788519666.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_162550_1788519666.png"
   },
   {
     "id": 573,
@@ -4794,7 +5460,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-15 19:04:03",
-    "imageUrl": "/crmimage/hotel_1784122443_6a578c4bdea37.png"
+    "imageUrl": "/crmimage/hotel_1784122443_6a578c4bdea37.png",
+    "imagePath": "/crmimage/hotel_1784122443_6a578c4bdea37.png"
   },
   {
     "id": 379,
@@ -4809,7 +5476,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-27 15:58:13",
-    "imageUrl": "/crmimage/Screenshot_2026-09-04_165318_1788521027.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-04_165318_1788521027.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-04_165318_1788521027.png"
   },
   {
     "id": 317,
@@ -4823,7 +5491,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 315,
@@ -4837,7 +5507,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 626,
@@ -4851,7 +5523,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-12 18:51:12"
+    "createdAt": "2026-10-12 18:51:12",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 672,
@@ -4865,7 +5539,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-17 13:09:41"
+    "createdAt": "2026-11-17 13:09:41",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 627,
@@ -4879,7 +5555,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-12 18:53:54"
+    "createdAt": "2026-10-12 18:53:54",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 316,
@@ -4893,7 +5571,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 677,
@@ -4907,7 +5587,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-17 13:26:43"
+    "createdAt": "2026-11-17 13:26:43",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 674,
@@ -4921,7 +5603,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-17 13:11:35"
+    "createdAt": "2026-11-17 13:11:35",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 625,
@@ -4935,7 +5619,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-12 18:49:20"
+    "createdAt": "2026-10-12 18:49:20",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 314,
@@ -4949,7 +5635,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 675,
@@ -4963,7 +5651,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-17 13:13:09"
+    "createdAt": "2026-11-17 13:13:09",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 673,
@@ -4977,7 +5667,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-17 13:10:54"
+    "createdAt": "2026-11-17 13:10:54",
+    "imageUrl": "/crmimage/hotels/srilanka-coastal-hotel.jpg",
+    "imagePath": "/crmimage/hotels/srilanka-coastal-hotel.jpg"
   },
   {
     "id": 512,
@@ -4992,7 +5684,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 15:39:03",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_104153_1788758035.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_104153_1788758035.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_104153_1788758035.png"
   },
   {
     "id": 534,
@@ -5007,7 +5700,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-03-26 17:10:16",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_101640_1788756504.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_101640_1788756504.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_101640_1788756504.png"
   },
   {
     "id": 577,
@@ -5022,7 +5716,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-07-23 13:53:51",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_101924_1788756675.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_101924_1788756675.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_101924_1788756675.png"
   },
   {
     "id": 579,
@@ -5037,7 +5732,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-23 13:58:59",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_102215_1788756815.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_102215_1788756815.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_102215_1788756815.png"
   },
   {
     "id": 596,
@@ -5052,7 +5748,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-09-05 18:19:17",
-    "imageUrl": "/crmimage/hotel_1788612557_6a9c0fcd92703.jpg"
+    "imageUrl": "/crmimage/hotel_1788612557_6a9c0fcd92703.jpg",
+    "imagePath": "/crmimage/hotel_1788612557_6a9c0fcd92703.jpg"
   },
   {
     "id": 398,
@@ -5067,7 +5764,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-13 14:34:04",
-    "imageUrl": "/crmimage/A_one_bangkok_1766999243.jpg"
+    "imageUrl": "/crmimage/A_one_bangkok_1766999243.jpg",
+    "imagePath": "/crmimage/A_one_bangkok_1766999243.jpg"
   },
   {
     "id": 621,
@@ -5081,7 +5779,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 5,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-08 15:00:05"
+    "createdAt": "2026-10-08 15:00:05",
+    "imageUrl": "/crmimage/hotels/bangkok-city-hotel.jpg",
+    "imagePath": "/crmimage/hotels/bangkok-city-hotel.jpg"
   },
   {
     "id": 478,
@@ -5096,7 +5796,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-29 17:26:23",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_102636_1788757087.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_102636_1788757087.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_102636_1788757087.png"
   },
   {
     "id": 385,
@@ -5111,7 +5812,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-28 15:16:24",
-    "imageUrl": "/crmimage/Baiyoke_Sky_1766998223.jpg"
+    "imageUrl": "/crmimage/Baiyoke_Sky_1766998223.jpg",
+    "imagePath": "/crmimage/Baiyoke_Sky_1766998223.jpg"
   },
   {
     "id": 24,
@@ -5126,7 +5828,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bangkok_palace_hotel_1766997958.jpg"
+    "imageUrl": "/crmimage/Bangkok_palace_hotel_1766997958.jpg",
+    "imagePath": "/crmimage/Bangkok_palace_hotel_1766997958.jpg"
   },
   {
     "id": 572,
@@ -5141,7 +5844,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-14 14:17:38",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_103310_1788757487.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_103310_1788757487.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_103310_1788757487.png"
   },
   {
     "id": 58,
@@ -5156,7 +5860,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Convienient_park_1766999354.jpg"
+    "imageUrl": "/crmimage/Convienient_park_1766999354.jpg",
+    "imagePath": "/crmimage/Convienient_park_1766999354.jpg"
   },
   {
     "id": 149,
@@ -5171,7 +5876,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 2,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Golden_tulips_1766998428.jpg"
+    "imageUrl": "/crmimage/hotels/bangkok-city-hotel.jpg",
+    "imagePath": "/crmimage/hotels/bangkok-city-hotel.jpg"
   },
   {
     "id": 442,
@@ -5186,7 +5892,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-12-04 14:39:21",
-    "imageUrl": "/crmimage/Prince_Palace_1766998466.jpg"
+    "imageUrl": "/crmimage/Prince_Palace_1766998466.jpg",
+    "imagePath": "/crmimage/Prince_Palace_1766998466.jpg"
   },
   {
     "id": 455,
@@ -5201,7 +5908,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-18 13:13:27",
-    "imageUrl": "/crmimage/Princeton_1766998680.jpeg"
+    "imageUrl": "/crmimage/Princeton_1766998680.jpeg",
+    "imagePath": "/crmimage/Princeton_1766998680.jpeg"
   },
   {
     "id": 411,
@@ -5216,7 +5924,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 6,
     "mealPlansCount": 0,
     "createdAt": "2025-11-19 18:28:41",
-    "imageUrl": "/crmimage/Royal_benja_1766999039.jpg"
+    "imageUrl": "/crmimage/Royal_benja_1766999039.jpg",
+    "imagePath": "/crmimage/Royal_benja_1766999039.jpg"
   },
   {
     "id": 81,
@@ -5231,7 +5940,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Vince_hotel_1766999223.jpg"
+    "imageUrl": "/crmimage/Vince_hotel_1766999223.jpg",
+    "imagePath": "/crmimage/Vince_hotel_1766999223.jpg"
   },
   {
     "id": 358,
@@ -5246,7 +5956,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Anya_nana_1766999315.jpg"
+    "imageUrl": "/crmimage/Anya_nana_1766999315.jpg",
+    "imagePath": "/crmimage/Anya_nana_1766999315.jpg"
   },
   {
     "id": 406,
@@ -5261,7 +5972,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-18 10:23:38",
-    "imageUrl": "/crmimage/ibis-styles-bangkok-sukhumvit_1766999402.jpg"
+    "imageUrl": "/crmimage/ibis-styles-bangkok-sukhumvit_1766999402.jpg",
+    "imagePath": "/crmimage/ibis-styles-bangkok-sukhumvit_1766999402.jpg"
   },
   {
     "id": 471,
@@ -5276,7 +5988,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-24 15:40:29",
-    "imageUrl": "/crmimage/Seasons_siam_1766999440.jpg"
+    "imageUrl": "/crmimage/Seasons_siam_1766999440.jpg",
+    "imagePath": "/crmimage/Seasons_siam_1766999440.jpg"
   },
   {
     "id": 510,
@@ -5291,7 +6004,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 15:36:36",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_114134_1788761600.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_114134_1788761600.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_114134_1788761600.png"
   },
   {
     "id": 438,
@@ -5306,7 +6020,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-03 13:24:47",
-    "imageUrl": "/crmimage/Dantewada_hotel_1766999921.jpeg"
+    "imageUrl": "/crmimage/Dantewada_hotel_1766999921.jpeg",
+    "imagePath": "/crmimage/Dantewada_hotel_1766999921.jpeg"
   },
   {
     "id": 440,
@@ -5321,7 +6036,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-03 16:16:50",
-    "imageUrl": "/crmimage/Intercontinental_1766999477.jpg"
+    "imageUrl": "/crmimage/Intercontinental_1766999477.jpg",
+    "imagePath": "/crmimage/Intercontinental_1766999477.jpg"
   },
   {
     "id": 444,
@@ -5336,7 +6052,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-05 12:37:56",
-    "imageUrl": "/crmimage/Lazula_1766999611.jpg"
+    "imageUrl": "/crmimage/Lazula_1766999611.jpg",
+    "imagePath": "/crmimage/Lazula_1766999611.jpg"
   },
   {
     "id": 441,
@@ -5351,7 +6068,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-03 16:20:20",
-    "imageUrl": "/crmimage/Sibsan_1766999595.jpg"
+    "imageUrl": "/crmimage/Sibsan_1766999595.jpg",
+    "imagePath": "/crmimage/Sibsan_1766999595.jpg"
   },
   {
     "id": 549,
@@ -5366,7 +6084,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-05-21 11:15:48",
-    "imageUrl": "/crmimage/montania_1779343138.png"
+    "imageUrl": "/crmimage/montania_1779343138.png",
+    "imagePath": "/crmimage/montania_1779343138.png"
   },
   {
     "id": 360,
@@ -5381,7 +6100,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/chaweng-noi-pool-villa_1766999976.jpg"
+    "imageUrl": "/crmimage/chaweng-noi-pool-villa_1766999976.jpg",
+    "imagePath": "/crmimage/chaweng-noi-pool-villa_1766999976.jpg"
   },
   {
     "id": 552,
@@ -5396,7 +6116,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-05-23 13:35:10",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_121235_1788763465.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_121235_1788763465.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_121235_1788763465.png"
   },
   {
     "id": 433,
@@ -5411,7 +6132,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-01 16:05:59",
-    "imageUrl": "/crmimage/Mantra-Samui-Resort-Exterior_1767000017.jpg"
+    "imageUrl": "/crmimage/Mantra-Samui-Resort-Exterior_1767000017.jpg",
+    "imagePath": "/crmimage/Mantra-Samui-Resort-Exterior_1767000017.jpg"
   },
   {
     "id": 443,
@@ -5426,7 +6148,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-05 12:35:30",
-    "imageUrl": "/crmimage/Nora_Buri_1767000069.jpg"
+    "imageUrl": "/crmimage/Nora_Buri_1767000069.jpg",
+    "imagePath": "/crmimage/Nora_Buri_1767000069.jpg"
   },
   {
     "id": 550,
@@ -5441,7 +6164,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-21 12:27:23",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_121944_1788763842.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_121944_1788763842.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_121944_1788763842.png"
   },
   {
     "id": 548,
@@ -5456,7 +6180,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-21 11:06:26",
-    "imageUrl": "/crmimage/casa_1779343098.png"
+    "imageUrl": "/crmimage/casa_1779343098.png",
+    "imagePath": "/crmimage/casa_1779343098.png"
   },
   {
     "id": 70,
@@ -5471,7 +6196,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Centara_1767000132.jpg"
+    "imageUrl": "/crmimage/Centara_1767000132.jpg",
+    "imagePath": "/crmimage/Centara_1767000132.jpg"
   },
   {
     "id": 432,
@@ -5486,7 +6212,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-01 14:29:49",
-    "imageUrl": "/crmimage/Samui_1767000165.jpg"
+    "imageUrl": "/crmimage/Samui_1767000165.jpg",
+    "imagePath": "/crmimage/Samui_1767000165.jpg"
   },
   {
     "id": 616,
@@ -5500,7 +6227,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-03 18:20:44"
+    "createdAt": "2026-10-03 18:20:44",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 539,
@@ -5515,7 +6244,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-02 13:13:40",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_143707_1788772112.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_143707_1788772112.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_143707_1788772112.png"
   },
   {
     "id": 450,
@@ -5530,7 +6260,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-12-12 17:47:14",
-    "imageUrl": "/crmimage/Sofitel_1767000385.jpg"
+    "imageUrl": "/crmimage/Sofitel_1767000385.jpg",
+    "imagePath": "/crmimage/Sofitel_1767000385.jpg"
   },
   {
     "id": 500,
@@ -5545,7 +6276,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-06 17:24:12",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_144407_1788772518.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_144407_1788772518.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_144407_1788772518.png"
   },
   {
     "id": 587,
@@ -5560,7 +6292,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-08-14 12:11:23",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_143541_1788771988.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_143541_1788771988.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_143541_1788771988.png"
   },
   {
     "id": 448,
@@ -5575,7 +6308,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-06 12:52:45",
-    "imageUrl": "/crmimage/Andamanee_1767000422.jpg"
+    "imageUrl": "/crmimage/Andamanee_1767000422.jpg",
+    "imagePath": "/crmimage/Andamanee_1767000422.jpg"
   },
   {
     "id": 671,
@@ -5589,7 +6323,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-17 11:13:59"
+    "createdAt": "2026-11-17 11:13:59",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 291,
@@ -5604,7 +6340,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Arawan_1767000457.jpg"
+    "imageUrl": "/crmimage/Arawan_1767000457.jpg",
+    "imagePath": "/crmimage/Arawan_1767000457.jpg"
   },
   {
     "id": 381,
@@ -5619,7 +6356,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-27 16:10:19",
-    "imageUrl": "/crmimage/AVA_sea_1767003417.png"
+    "imageUrl": "/crmimage/AVA_sea_1767003417.png",
+    "imagePath": "/crmimage/AVA_sea_1767003417.png"
   },
   {
     "id": 628,
@@ -5633,7 +6371,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-14 12:50:04"
+    "createdAt": "2026-10-14 12:50:04",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 140,
@@ -5648,7 +6388,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Deevana_1767003872.png"
+    "imageUrl": "/crmimage/Deevana_1767003872.png",
+    "imagePath": "/crmimage/Deevana_1767003872.png"
   },
   {
     "id": 26,
@@ -5663,7 +6404,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Glow__1767003999.png"
+    "imageUrl": "/crmimage/Glow__1767003999.png",
+    "imagePath": "/crmimage/Glow__1767003999.png"
   },
   {
     "id": 551,
@@ -5678,7 +6420,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-21 12:28:25",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_145550_1788773169.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_145550_1788773169.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_145550_1788773169.png"
   },
   {
     "id": 648,
@@ -5692,7 +6435,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 10:45:58"
+    "createdAt": "2026-11-12 10:45:58",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 139,
@@ -5707,7 +6452,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hula_Hula_1767004179.png"
+    "imageUrl": "/crmimage/Hula_Hula_1767004179.png",
+    "imagePath": "/crmimage/Hula_Hula_1767004179.png"
   },
   {
     "id": 537,
@@ -5722,7 +6468,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-04-20 10:53:07",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_145816_1788773347.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_145816_1788773347.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_145816_1788773347.png"
   },
   {
     "id": 394,
@@ -5737,7 +6484,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-12 17:02:18",
-    "imageUrl": "/crmimage/Krabi_resort_1767004285.png"
+    "imageUrl": "/crmimage/Krabi_resort_1767004285.png",
+    "imagePath": "/crmimage/Krabi_resort_1767004285.png"
   },
   {
     "id": 410,
@@ -5752,7 +6500,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-11-18 22:15:23",
-    "imageUrl": "/crmimage/Nap_krabi_1767004434.jpg"
+    "imageUrl": "/crmimage/Nap_krabi_1767004434.jpg",
+    "imagePath": "/crmimage/Nap_krabi_1767004434.jpg"
   },
   {
     "id": 643,
@@ -5766,7 +6515,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-09 21:36:56"
+    "createdAt": "2026-11-09 21:36:56",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 388,
@@ -5781,7 +6532,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-08 19:57:07",
-    "imageUrl": "/crmimage/83088cae0af611ebbe9b0242ac110002__2__1762612027.jpg"
+    "imageUrl": "/crmimage/83088cae0af611ebbe9b0242ac110002__2__1762612027.jpg",
+    "imagePath": "/crmimage/83088cae0af611ebbe9b0242ac110002__2__1762612027.jpg"
   },
   {
     "id": 21,
@@ -5796,7 +6548,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ramada_by_Wyndham_1767007006.png"
+    "imageUrl": "/crmimage/Ramada_by_Wyndham_1767007006.png",
+    "imagePath": "/crmimage/Ramada_by_Wyndham_1767007006.png"
   },
   {
     "id": 522,
@@ -5811,7 +6564,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-23 14:46:23",
-    "imageUrl": "/crmimage/Red_Ginger_1771838481.png"
+    "imageUrl": "/crmimage/Red_Ginger_1771838481.png",
+    "imagePath": "/crmimage/Red_Ginger_1771838481.png"
   },
   {
     "id": 383,
@@ -5826,7 +6580,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-28 14:49:15",
-    "imageUrl": "/crmimage/Sea_seeker_1767007099.png"
+    "imageUrl": "/crmimage/Sea_seeker_1767007099.png",
+    "imagePath": "/crmimage/Sea_seeker_1767007099.png"
   },
   {
     "id": 629,
@@ -5840,7 +6595,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-14 16:05:28"
+    "createdAt": "2026-10-14 16:05:28",
+    "imageUrl": "/crmimage/hotels/luxury-city-hotel-1.jpg",
+    "imagePath": "/crmimage/hotels/luxury-city-hotel-1.jpg"
   },
   {
     "id": 404,
@@ -5855,7 +6612,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-17 13:58:27",
-    "imageUrl": "/crmimage/The_phu_beach_1767071760.png"
+    "imageUrl": "/crmimage/The_phu_beach_1767071760.png",
+    "imagePath": "/crmimage/The_phu_beach_1767071760.png"
   },
   {
     "id": 53,
@@ -5870,7 +6628,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/The_pineapple_hotel_1767007216.png"
+    "imageUrl": "/crmimage/The_pineapple_hotel_1767007216.png",
+    "imagePath": "/crmimage/The_pineapple_hotel_1767007216.png"
   },
   {
     "id": 555,
@@ -5885,7 +6644,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-06-10 12:38:48",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_151745_1788774474.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_151745_1788774474.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_151745_1788774474.png"
   },
   {
     "id": 422,
@@ -5900,7 +6660,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-11-20 10:36:09",
-    "imageUrl": "/crmimage/Baan_1767007343.png"
+    "imageUrl": "/crmimage/Baan_1767007343.png",
+    "imagePath": "/crmimage/Baan_1767007343.png"
   },
   {
     "id": 630,
@@ -5914,7 +6675,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 4,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-14 17:22:02"
+    "createdAt": "2026-10-14 17:22:02",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 156,
@@ -5929,7 +6692,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Silver_orchid_1767071504.png"
+    "imageUrl": "/crmimage/Silver_orchid_1767071504.png",
+    "imagePath": "/crmimage/Silver_orchid_1767071504.png"
   },
   {
     "id": 667,
@@ -5943,7 +6707,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-16 11:33:29"
+    "createdAt": "2026-11-16 11:33:29",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 190,
@@ -5958,7 +6724,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Centara_life_1767000274.jpg"
+    "imageUrl": "/crmimage/Centara_life_1767000274.jpg",
+    "imagePath": "/crmimage/Centara_life_1767000274.jpg"
   },
   {
     "id": 36,
@@ -5973,7 +6740,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ibis_styles_krabi_1767071625.png"
+    "imageUrl": "/crmimage/Ibis_styles_krabi_1767071625.png",
+    "imagePath": "/crmimage/Ibis_styles_krabi_1767071625.png"
   },
   {
     "id": 575,
@@ -5988,7 +6756,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-22 15:47:56",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_151428_1788774316.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_151428_1788774316.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_151428_1788774316.png"
   },
   {
     "id": 506,
@@ -6003,7 +6772,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-02-07 13:49:08",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_151200_1788774146.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_151200_1788774146.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_151200_1788774146.png"
   },
   {
     "id": 684,
@@ -6017,7 +6787,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-18 12:38:32"
+    "createdAt": "2026-11-18 12:38:32",
+    "imageUrl": "/crmimage/hotels/luxury-city-hotel-1.jpg",
+    "imagePath": "/crmimage/hotels/luxury-city-hotel-1.jpg"
   },
   {
     "id": 150,
@@ -6032,7 +6804,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Navinda__1767071697.png"
+    "imageUrl": "/crmimage/Navinda__1767071697.png",
+    "imagePath": "/crmimage/Navinda__1767071697.png"
   },
   {
     "id": 631,
@@ -6046,7 +6819,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-15 11:17:29"
+    "createdAt": "2026-10-15 11:17:29",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 632,
@@ -6060,7 +6835,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-15 16:02:51"
+    "createdAt": "2026-10-15 16:02:51",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 509,
@@ -6075,7 +6852,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 10:40:08",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_150910_1788773963.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_150910_1788773963.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_150910_1788773963.png"
   },
   {
     "id": 181,
@@ -6090,7 +6868,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/FX_hotel_1767071821.png"
+    "imageUrl": "/crmimage/FX_hotel_1767071821.png",
+    "imagePath": "/crmimage/FX_hotel_1767071821.png"
   },
   {
     "id": 182,
@@ -6105,7 +6884,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Aiyara_grand_1767071910.png"
+    "imageUrl": "/crmimage/Aiyara_grand_1767071910.png",
+    "imagePath": "/crmimage/Aiyara_grand_1767071910.png"
   },
   {
     "id": 614,
@@ -6119,7 +6899,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-29 13:08:15"
+    "createdAt": "2026-09-29 13:08:15",
+    "imageUrl": "/crmimage/hotels/luxury-city-hotel-1.jpg",
+    "imagePath": "/crmimage/hotels/luxury-city-hotel-1.jpg"
   },
   {
     "id": 477,
@@ -6134,7 +6916,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-29 17:24:12",
-    "imageUrl": "/crmimage/Arawan_regency_1767071982.png"
+    "imageUrl": "/crmimage/Arawan_regency_1767071982.png",
+    "imagePath": "/crmimage/Arawan_regency_1767071982.png"
   },
   {
     "id": 476,
@@ -6149,7 +6932,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-27 14:06:04",
-    "imageUrl": "/crmimage/Best_bella_1767072082.png"
+    "imageUrl": "/crmimage/Best_bella_1767072082.png",
+    "imagePath": "/crmimage/Best_bella_1767072082.png"
   },
   {
     "id": 407,
@@ -6164,7 +6948,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-18 11:14:53",
-    "imageUrl": "/crmimage/Beston__1767072238.png"
+    "imageUrl": "/crmimage/Beston__1767072238.png",
+    "imagePath": "/crmimage/Beston__1767072238.png"
   },
   {
     "id": 541,
@@ -6179,7 +6964,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-08 12:45:07",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_141923_1788771045.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_141923_1788771045.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_141923_1788771045.png"
   },
   {
     "id": 23,
@@ -6194,7 +6980,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Glow_Pattaya_1767072391.png"
+    "imageUrl": "/crmimage/Glow_Pattaya_1767072391.png",
+    "imagePath": "/crmimage/Glow_Pattaya_1767072391.png"
   },
   {
     "id": 155,
@@ -6209,7 +6996,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Golden_sea_1767072603.png"
+    "imageUrl": "/crmimage/Golden_sea_1767072603.png",
+    "imagePath": "/crmimage/Golden_sea_1767072603.png"
   },
   {
     "id": 180,
@@ -6224,7 +7012,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 7,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Grand_bella_1767072681.png"
+    "imageUrl": "/crmimage/Grand_bella_1767072681.png",
+    "imagePath": "/crmimage/Grand_bella_1767072681.png"
   },
   {
     "id": 507,
@@ -6239,7 +7028,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 10:19:35",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_142147_1788771196.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_142147_1788771196.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_142147_1788771196.png"
   },
   {
     "id": 462,
@@ -6254,7 +7044,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-22 17:09:14",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_142403_1788771320.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_142403_1788771320.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_142403_1788771320.png"
   },
   {
     "id": 368,
@@ -6269,7 +7060,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 18:10:51",
-    "imageUrl": "/crmimage/Golden_Beach_1767086037.png"
+    "imageUrl": "/crmimage/Golden_Beach_1767086037.png",
+    "imagePath": "/crmimage/Golden_Beach_1767086037.png"
   },
   {
     "id": 613,
@@ -6283,7 +7075,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-29 13:04:52"
+    "createdAt": "2026-09-29 13:04:52",
+    "imageUrl": "/crmimage/hotels/bangkok-city-hotel.jpg",
+    "imagePath": "/crmimage/hotels/bangkok-city-hotel.jpg"
   },
   {
     "id": 468,
@@ -6298,7 +7092,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-23 16:46:22",
-    "imageUrl": "/crmimage/Pattaya_loft_1767086133.png"
+    "imageUrl": "/crmimage/Pattaya_loft_1767086133.png",
+    "imagePath": "/crmimage/Pattaya_loft_1767086133.png"
   },
   {
     "id": 426,
@@ -6313,7 +7108,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-11-26 11:21:22",
-    "imageUrl": "/crmimage/The_grand_day_night_1767086277.png"
+    "imageUrl": "/crmimage/The_grand_day_night_1767086277.png",
+    "imagePath": "/crmimage/The_grand_day_night_1767086277.png"
   },
   {
     "id": 159,
@@ -6328,7 +7124,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Sun_exclusive_1767086393.png"
+    "imageUrl": "/crmimage/Sun_exclusive_1767086393.png",
+    "imagePath": "/crmimage/Sun_exclusive_1767086393.png"
   },
   {
     "id": 617,
@@ -6342,7 +7139,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-03 18:21:43"
+    "createdAt": "2026-10-03 18:21:43",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 461,
@@ -6357,7 +7156,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-22 16:57:47",
-    "imageUrl": "/crmimage/Chaok_hotel_1767086526.png"
+    "imageUrl": "/crmimage/Chaok_hotel_1767086526.png",
+    "imagePath": "/crmimage/Chaok_hotel_1767086526.png"
   },
   {
     "id": 151,
@@ -6372,7 +7172,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Phi_Phi_harbour_hotel_1767086625.png"
+    "imageUrl": "/crmimage/Phi_Phi_harbour_hotel_1767086625.png",
+    "imagePath": "/crmimage/Phi_Phi_harbour_hotel_1767086625.png"
   },
   {
     "id": 392,
@@ -6387,7 +7188,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-11-12 16:30:54",
-    "imageUrl": "/crmimage/Phi_Phi_holiday_resort_1767086699.png"
+    "imageUrl": "/crmimage/Phi_Phi_holiday_resort_1767086699.png",
+    "imagePath": "/crmimage/Phi_Phi_holiday_resort_1767086699.png"
   },
   {
     "id": 393,
@@ -6402,7 +7204,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 5,
     "mealPlansCount": 0,
     "createdAt": "2025-11-12 16:53:57",
-    "imageUrl": "/crmimage/Mountain_beach_1767086779.png"
+    "imageUrl": "/crmimage/Mountain_beach_1767086779.png",
+    "imagePath": "/crmimage/Mountain_beach_1767086779.png"
   },
   {
     "id": 540,
@@ -6417,7 +7220,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-05-07 15:56:55",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_123950_1788765044.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_123950_1788765044.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_123950_1788765044.png"
   },
   {
     "id": 391,
@@ -6432,7 +7236,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-12 16:16:17",
-    "imageUrl": "/crmimage/Bayview_1767086877.png"
+    "imageUrl": "/crmimage/Bayview_1767086877.png",
+    "imagePath": "/crmimage/Bayview_1767086877.png"
   },
   {
     "id": 405,
@@ -6447,7 +7252,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-17 13:59:08",
-    "imageUrl": "/crmimage/Cliff_beach_1767087026.png"
+    "imageUrl": "/crmimage/Cliff_beach_1767087026.png",
+    "imagePath": "/crmimage/Cliff_beach_1767087026.png"
   },
   {
     "id": 434,
@@ -6462,7 +7268,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-02 12:06:29",
-    "imageUrl": "/crmimage/cabana_1767087092.png"
+    "imageUrl": "/crmimage/cabana_1767087092.png",
+    "imagePath": "/crmimage/cabana_1767087092.png"
   },
   {
     "id": 424,
@@ -6477,7 +7284,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-24 12:53:13",
-    "imageUrl": "/crmimage/Beach_resort_1767087154.png"
+    "imageUrl": "/crmimage/Beach_resort_1767087154.png",
+    "imagePath": "/crmimage/Beach_resort_1767087154.png"
   },
   {
     "id": 447,
@@ -6492,7 +7300,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-12-06 12:50:45",
-    "imageUrl": "/crmimage/Cobble_beach_1767087374.png"
+    "imageUrl": "/crmimage/Cobble_beach_1767087374.png",
+    "imagePath": "/crmimage/Cobble_beach_1767087374.png"
   },
   {
     "id": 445,
@@ -6507,7 +7316,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-05 12:38:38",
-    "imageUrl": "/crmimage/Oceanbeach_front_1767087555.png"
+    "imageUrl": "/crmimage/Oceanbeach_front_1767087555.png",
+    "imagePath": "/crmimage/Oceanbeach_front_1767087555.png"
   },
   {
     "id": 692,
@@ -6521,7 +7331,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-23 18:17:52"
+    "createdAt": "2026-11-23 18:17:52",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 711,
@@ -6535,7 +7347,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 19:16:47"
+    "createdAt": "2026-11-26 19:16:47",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 547,
@@ -6550,7 +7364,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-18 11:02:34",
-    "imageUrl": "/crmimage/Grand_Mercure_1779082718.png"
+    "imageUrl": "/crmimage/Grand_Mercure_1779082718.png",
+    "imagePath": "/crmimage/Grand_Mercure_1779082718.png"
   },
   {
     "id": 578,
@@ -6565,7 +7380,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-07-23 13:57:45",
-    "imageUrl": "/crmimage/Holiday_1767088002.png"
+    "imageUrl": "/crmimage/Holiday_1767088002.png",
+    "imagePath": "/crmimage/Holiday_1767088002.png"
   },
   {
     "id": 481,
@@ -6580,7 +7396,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-03 18:10:04",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_125349_1788765843.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_125349_1788765843.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_125349_1788765843.png"
   },
   {
     "id": 389,
@@ -6595,7 +7412,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-08 19:58:44",
-    "imageUrl": "/crmimage/Bayhill_1767088705.png"
+    "imageUrl": "/crmimage/Bayhill_1767088705.png",
+    "imagePath": "/crmimage/Bayhill_1767088705.png"
   },
   {
     "id": 538,
@@ -6610,7 +7428,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-04-20 16:52:53",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_124053_1788765064.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_124053_1788765064.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_124053_1788765064.png"
   },
   {
     "id": 546,
@@ -6625,7 +7444,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-05-18 11:02:03",
-    "imageUrl": "/crmimage/Ramada_1779082691.png"
+    "imageUrl": "/crmimage/Ramada_1779082691.png",
+    "imagePath": "/crmimage/Ramada_1779082691.png"
   },
   {
     "id": 696,
@@ -6640,7 +7460,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-11-24 17:34:54",
-    "imageUrl": "/crmimage/unnamed_1795521894.jpg"
+    "imageUrl": "/crmimage/unnamed_1795521894.jpg",
+    "imagePath": "/crmimage/unnamed_1795521894.jpg"
   },
   {
     "id": 710,
@@ -6654,7 +7475,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 19:15:47"
+    "createdAt": "2026-11-26 19:15:47",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 508,
@@ -6669,7 +7492,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 10:39:38",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_124516_1788765427.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_124516_1788765427.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_124516_1788765427.png"
   },
   {
     "id": 80,
@@ -6684,7 +7508,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Amata_1767087676.png"
+    "imageUrl": "/crmimage/Amata_1767087676.png",
+    "imagePath": "/crmimage/Amata_1767087676.png"
   },
   {
     "id": 113,
@@ -6699,7 +7524,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Andakira_1767087744.png"
+    "imageUrl": "/crmimage/Andakira_1767087744.png",
+    "imagePath": "/crmimage/Andakira_1767087744.png"
   },
   {
     "id": 523,
@@ -6714,7 +7540,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-25 11:06:38",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_125041_1788765753.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_125041_1788765753.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_125041_1788765753.png"
   },
   {
     "id": 486,
@@ -6729,7 +7556,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2026-01-07 16:25:45",
-    "imageUrl": "/crmimage/Baan_Yuri_1767783345.png"
+    "imageUrl": "/crmimage/Baan_Yuri_1767783345.png",
+    "imagePath": "/crmimage/Baan_Yuri_1767783345.png"
   },
   {
     "id": 27,
@@ -6744,7 +7572,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Casa_Del_1767087850.png"
+    "imageUrl": "/crmimage/Casa_Del_1767087850.png",
+    "imagePath": "/crmimage/Casa_Del_1767087850.png"
   },
   {
     "id": 152,
@@ -6759,7 +7588,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Chanalai_1767087909.png"
+    "imageUrl": "/crmimage/Chanalai_1767087909.png",
+    "imagePath": "/crmimage/Chanalai_1767087909.png"
   },
   {
     "id": 649,
@@ -6773,7 +7603,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-12 10:47:03"
+    "createdAt": "2026-11-12 10:47:03",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 576,
@@ -6788,7 +7620,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-23 13:52:21",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_122215_1788764015.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_122215_1788764015.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_122215_1788764015.png"
   },
   {
     "id": 639,
@@ -6802,7 +7635,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-02 13:07:13"
+    "createdAt": "2026-11-02 13:07:13",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 511,
@@ -6817,7 +7652,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 15:38:11",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_140447_1788770317.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_140447_1788770317.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_140447_1788770317.png"
   },
   {
     "id": 521,
@@ -6832,7 +7668,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-23 14:45:42",
-    "imageUrl": "/crmimage/Grace_Hotel_1771838462.png"
+    "imageUrl": "/crmimage/Grace_Hotel_1771838462.png",
+    "imagePath": "/crmimage/Grace_Hotel_1771838462.png"
   },
   {
     "id": 430,
@@ -6847,7 +7684,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-11-28 17:22:08",
-    "imageUrl": "/crmimage/Holiday_1767088002.png"
+    "imageUrl": "/crmimage/Holiday_1767088002.png",
+    "imagePath": "/crmimage/Holiday_1767088002.png"
   },
   {
     "id": 656,
@@ -6862,7 +7700,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-11-12 17:51:42",
-    "imageUrl": "/crmimage/Andakira_1767087744.png"
+    "imageUrl": "/crmimage/Andakira_1767087744.png",
+    "imagePath": "/crmimage/Andakira_1767087744.png"
   },
   {
     "id": 111,
@@ -6877,7 +7716,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Kata_Palm_1767088064.png"
+    "imageUrl": "/crmimage/Kata_Palm_1767088064.png",
+    "imagePath": "/crmimage/Kata_Palm_1767088064.png"
   },
   {
     "id": 31,
@@ -6892,7 +7732,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Naina_1767088140.png"
+    "imageUrl": "/crmimage/Naina_1767088140.png",
+    "imagePath": "/crmimage/Naina_1767088140.png"
   },
   {
     "id": 380,
@@ -6907,7 +7748,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-27 16:09:16",
-    "imageUrl": "/crmimage/Novotel__1767088457.png"
+    "imageUrl": "/crmimage/Novotel__1767088457.png",
+    "imagePath": "/crmimage/Novotel__1767088457.png"
   },
   {
     "id": 197,
@@ -6922,7 +7764,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Oceanview_1767088639.png"
+    "imageUrl": "/crmimage/Oceanview_1767088639.png",
+    "imagePath": "/crmimage/Oceanview_1767088639.png"
   },
   {
     "id": 22,
@@ -6937,7 +7780,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_142257_1788771196.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_142257_1788771196.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_142257_1788771196.png"
   },
   {
     "id": 524,
@@ -6952,7 +7796,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-25 16:55:53",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_142633_1788771407.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_142633_1788771407.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_142633_1788771407.png"
   },
   {
     "id": 620,
@@ -6966,7 +7811,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-08 14:57:12"
+    "createdAt": "2026-10-08 14:57:12",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 446,
@@ -6981,7 +7828,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-06 12:47:55",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_142835_1788771608.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_142835_1788771608.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_142835_1788771608.png"
   },
   {
     "id": 384,
@@ -6996,7 +7844,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 7,
     "mealPlansCount": 0,
     "createdAt": "2025-10-28 15:13:19",
-    "imageUrl": "/crmimage/slide-00_1764370660.jpg"
+    "imageUrl": "/crmimage/slide-00_1764370660.jpg",
+    "imagePath": "/crmimage/slide-00_1764370660.jpg"
   },
   {
     "id": 588,
@@ -7011,7 +7860,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-08-14 12:21:18",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_143437_1788771960.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_143437_1788771960.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_143437_1788771960.png"
   },
   {
     "id": 525,
@@ -7026,7 +7876,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-25 16:56:31",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_143723_1788772090.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_143723_1788772090.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_143723_1788772090.png"
   },
   {
     "id": 286,
@@ -7041,7 +7892,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_143942_1788772234.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_143942_1788772234.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_143942_1788772234.png"
   },
   {
     "id": 395,
@@ -7056,7 +7908,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-12 17:53:31",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_144203_1788772362.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_144203_1788772362.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_144203_1788772362.png"
   },
   {
     "id": 439,
@@ -7071,7 +7924,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-03 15:31:29",
-    "imageUrl": "/crmimage/Aspery_1767087471.png"
+    "imageUrl": "/crmimage/Aspery_1767087471.png",
+    "imagePath": "/crmimage/Aspery_1767087471.png"
   },
   {
     "id": 505,
@@ -7086,7 +7940,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-02-07 13:47:54",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_144836_1788772731.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_144836_1788772731.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_144836_1788772731.png"
   },
   {
     "id": 425,
@@ -7101,7 +7956,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-11-25 15:36:04",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_145033_1788772893.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_145033_1788772893.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_145033_1788772893.png"
   },
   {
     "id": 399,
@@ -7116,7 +7972,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-13 16:02:40",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_145307_1788773065.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_145307_1788773065.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_145307_1788773065.png"
   },
   {
     "id": 25,
@@ -7131,7 +7988,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_145605_1788773217.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_145605_1788773217.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_145605_1788773217.png"
   },
   {
     "id": 666,
@@ -7145,7 +8003,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-16 11:25:12"
+    "createdAt": "2026-11-16 11:25:12",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 518,
@@ -7160,7 +8020,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-11 13:36:35",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_145803_1788773336.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_145803_1788773336.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_145803_1788773336.png"
   },
   {
     "id": 37,
@@ -7175,7 +8036,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_150046_1788773459.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_150046_1788773459.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_150046_1788773459.png"
   },
   {
     "id": 715,
@@ -7189,7 +8051,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 14:44:44"
+    "createdAt": "2026-11-27 14:44:44",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 431,
@@ -7204,7 +8068,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-11-29 11:05:13",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_150234_1788773657.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_150234_1788773657.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_150234_1788773657.png"
   },
   {
     "id": 687,
@@ -7218,7 +8083,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-21 11:31:23"
+    "createdAt": "2026-11-21 11:31:23",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 691,
@@ -7232,7 +8099,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-23 15:04:39"
+    "createdAt": "2026-11-23 15:04:39",
+    "imageUrl": "/crmimage/hotels/thailand-beach-resort.jpg",
+    "imagePath": "/crmimage/hotels/thailand-beach-resort.jpg"
   },
   {
     "id": 157,
@@ -7247,7 +8116,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_115737_1788762575.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_115737_1788762575.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_115737_1788762575.png"
   },
   {
     "id": 564,
@@ -7262,7 +8132,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-12 16:20:44",
-    "imageUrl": "/crmimage/Conrad_1781262239.png"
+    "imageUrl": "/crmimage/Conrad_1781262239.png",
+    "imagePath": "/crmimage/Conrad_1781262239.png"
   },
   {
     "id": 491,
@@ -7277,7 +8148,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-14 13:41:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_120622_1788763061.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_120622_1788763061.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_120622_1788763061.png"
   },
   {
     "id": 563,
@@ -7292,7 +8164,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-12 16:20:08",
-    "imageUrl": "/crmimage/Dusit_1781262263.png"
+    "imageUrl": "/crmimage/Dusit_1781262263.png",
+    "imagePath": "/crmimage/Dusit_1781262263.png"
   },
   {
     "id": 640,
@@ -7306,7 +8179,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-05 10:26:04"
+    "createdAt": "2026-11-05 10:26:04",
+    "imageUrl": "/crmimage/hotels/abudhabi-luxury-resort.jpg",
+    "imagePath": "/crmimage/hotels/abudhabi-luxury-resort.jpg"
   },
   {
     "id": 562,
@@ -7321,7 +8196,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-12 16:19:00",
-    "imageUrl": "/crmimage/Intercontinental_1781262288.png"
+    "imageUrl": "/crmimage/Intercontinental_1781262288.png",
+    "imagePath": "/crmimage/Intercontinental_1781262288.png"
   },
   {
     "id": 556,
@@ -7336,7 +8212,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-06-11 10:20:06",
-    "imageUrl": "/crmimage/Le_Meridian_1781154431.png"
+    "imageUrl": "/crmimage/Le_Meridian_1781154431.png",
+    "imagePath": "/crmimage/Le_Meridian_1781154431.png"
   },
   {
     "id": 560,
@@ -7351,7 +8228,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-12 16:16:46",
-    "imageUrl": "/crmimage/Radisson_abu_dhabi_1781262309.png"
+    "imageUrl": "/crmimage/Radisson_abu_dhabi_1781262309.png",
+    "imagePath": "/crmimage/Radisson_abu_dhabi_1781262309.png"
   },
   {
     "id": 561,
@@ -7366,7 +8244,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-12 16:17:57",
-    "imageUrl": "/crmimage/Sheraton_1781262334.png"
+    "imageUrl": "/crmimage/Sheraton_1781262334.png",
+    "imagePath": "/crmimage/Sheraton_1781262334.png"
   },
   {
     "id": 472,
@@ -7381,7 +8260,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-24 17:11:10",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_105117_1788931362.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_105117_1788931362.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_105117_1788931362.png"
   },
   {
     "id": 513,
@@ -7396,7 +8276,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-09 17:40:20",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_110128_1788931937.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_110128_1788931937.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_110128_1788931937.png"
   },
   {
     "id": 557,
@@ -7411,7 +8292,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-06-11 10:20:33",
-    "imageUrl": "/crmimage/Marina_1781154498.png"
+    "imageUrl": "/crmimage/Marina_1781154498.png",
+    "imagePath": "/crmimage/Marina_1781154498.png"
   },
   {
     "id": 301,
@@ -7426,7 +8308,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_110811_1788932366.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_110811_1788932366.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_110811_1788932366.png"
   },
   {
     "id": 526,
@@ -7441,7 +8324,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-26 15:31:57",
-    "imageUrl": "/crmimage/copthorne_1781154552.png"
+    "imageUrl": "/crmimage/copthorne_1781154552.png",
+    "imagePath": "/crmimage/copthorne_1781154552.png"
   },
   {
     "id": 490,
@@ -7456,7 +8340,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-01-14 13:40:03",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_111743_1788932878.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_111743_1788932878.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_111743_1788932878.png"
   },
   {
     "id": 170,
@@ -7471,7 +8356,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_112102_1788933162.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_112102_1788933162.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_112102_1788933162.png"
   },
   {
     "id": 168,
@@ -7486,7 +8372,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_113245_1788933835.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_113245_1788933835.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_113245_1788933835.png"
   },
   {
     "id": 353,
@@ -7501,7 +8388,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-09_113935_1788934239.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-09_113935_1788934239.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-09_113935_1788934239.png"
   },
   {
     "id": 401,
@@ -7516,7 +8404,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-11-13 16:25:16",
-    "imageUrl": "/crmimage/Circuit_1781154525.png"
+    "imageUrl": "/crmimage/Circuit_1781154525.png",
+    "imagePath": "/crmimage/Circuit_1781154525.png"
   },
   {
     "id": 351,
@@ -7530,7 +8419,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/abudhabi-luxury-resort.jpg",
+    "imagePath": "/crmimage/hotels/abudhabi-luxury-resort.jpg"
   },
   {
     "id": 599,
@@ -7544,7 +8435,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-11 14:36:35"
+    "createdAt": "2026-09-11 14:36:35",
+    "imageUrl": "/crmimage/hotels/luxury-city-hotel-1.jpg",
+    "imagePath": "/crmimage/hotels/luxury-city-hotel-1.jpg"
   },
   {
     "id": 327,
@@ -7559,7 +8452,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_102516_1788584273.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_102516_1788584273.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_102516_1788584273.png"
   },
   {
     "id": 285,
@@ -7574,7 +8468,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_103300_1788584596.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_103300_1788584596.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_103300_1788584596.png"
   },
   {
     "id": 482,
@@ -7589,7 +8484,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-03 19:05:06",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_103403_1788584804.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_103403_1788584804.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_103403_1788584804.png"
   },
   {
     "id": 520,
@@ -7604,7 +8500,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-18 15:50:38",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_102213_1788584054.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_102213_1788584054.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_102213_1788584054.png"
   },
   {
     "id": 196,
@@ -7619,7 +8516,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_103738_1788584977.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_103738_1788584977.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_103738_1788584977.png"
   },
   {
     "id": 485,
@@ -7634,7 +8532,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-03 19:09:24",
-    "imageUrl": "/crmimage/hotel_485_1782393262.png"
+    "imageUrl": "/crmimage/hotel_485_1782393262.png",
+    "imagePath": "/crmimage/hotel_485_1782393262.png"
   },
   {
     "id": 339,
@@ -7649,7 +8548,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_104252_1788585265.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_104252_1788585265.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_104252_1788585265.png"
   },
   {
     "id": 484,
@@ -7664,7 +8564,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-03 19:08:39",
-    "imageUrl": "/crmimage/hotel_484_1782392546.png"
+    "imageUrl": "/crmimage/hotel_484_1782392546.png",
+    "imagePath": "/crmimage/hotel_484_1782392546.png"
   },
   {
     "id": 363,
@@ -7679,7 +8580,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_104750_1788585588.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_104750_1788585588.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_104750_1788585588.png"
   },
   {
     "id": 164,
@@ -7694,7 +8596,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_105130_1788585756.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_105130_1788585756.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_105130_1788585756.png"
   },
   {
     "id": 198,
@@ -7709,7 +8612,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_105349_1788585913.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_105349_1788585913.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_105349_1788585913.png"
   },
   {
     "id": 489,
@@ -7724,7 +8628,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-12 15:48:10",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_105618_1788586120.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_105618_1788586120.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_105618_1788586120.png"
   },
   {
     "id": 158,
@@ -7739,7 +8644,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_158_1782393224.png"
+    "imageUrl": "/crmimage/hotel_158_1782393224.png",
+    "imagePath": "/crmimage/hotel_158_1782393224.png"
   },
   {
     "id": 483,
@@ -7754,7 +8660,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-03 19:07:43",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_110236_1788586438.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_110236_1788586438.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_110236_1788586438.png"
   },
   {
     "id": 167,
@@ -7769,7 +8676,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_110443_1788586615.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_110443_1788586615.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_110443_1788586615.png"
   },
   {
     "id": 553,
@@ -7784,7 +8692,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-05 17:09:38",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_110753_1788586841.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_110753_1788586841.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_110753_1788586841.png"
   },
   {
     "id": 495,
@@ -7799,7 +8708,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-23 12:16:33",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_111213_1788587024.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_111213_1788587024.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_111213_1788587024.png"
   },
   {
     "id": 329,
@@ -7814,7 +8724,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_111528_1788587204.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_111528_1788587204.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_111528_1788587204.png"
   },
   {
     "id": 494,
@@ -7829,7 +8740,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2026-01-22 15:48:42",
-    "imageUrl": "/crmimage/Arabian_Hotel_1769077122.png"
+    "imageUrl": "/crmimage/Arabian_Hotel_1769077122.png",
+    "imagePath": "/crmimage/Arabian_Hotel_1769077122.png"
   },
   {
     "id": 73,
@@ -7844,7 +8756,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_112129_1788587504.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_112129_1788587504.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_112129_1788587504.png"
   },
   {
     "id": 163,
@@ -7859,7 +8772,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_112302_1788587700.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_112302_1788587700.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_112302_1788587700.png"
   },
   {
     "id": 349,
@@ -7874,7 +8788,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_104156_1788758013.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_104156_1788758013.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_104156_1788758013.png"
   },
   {
     "id": 373,
@@ -7889,7 +8804,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-24 13:36:28",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_112601_1788587894.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_112601_1788587894.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_112601_1788587894.png"
   },
   {
     "id": 519,
@@ -7904,7 +8820,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-16 14:22:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_113225_1788588162.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_113225_1788588162.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_113225_1788588162.png"
   },
   {
     "id": 318,
@@ -7919,7 +8836,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_113633_1788588510.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_113633_1788588510.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_113633_1788588510.png"
   },
   {
     "id": 308,
@@ -7934,7 +8852,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_113914_1788588768.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_113914_1788588768.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_113914_1788588768.png"
   },
   {
     "id": 309,
@@ -7949,7 +8868,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_114341_1788588943.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_114341_1788588943.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_114341_1788588943.png"
   },
   {
     "id": 184,
@@ -7964,7 +8884,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_114754_1788589181.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_114754_1788589181.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_114754_1788589181.png"
   },
   {
     "id": 344,
@@ -7979,7 +8900,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_115139_1788589395.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_115139_1788589395.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_115139_1788589395.png"
   },
   {
     "id": 600,
@@ -7993,7 +8915,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-16 18:10:19"
+    "createdAt": "2026-09-16 18:10:19",
+    "imageUrl": "/crmimage/hotels/luxury-city-hotel-1.jpg",
+    "imagePath": "/crmimage/hotels/luxury-city-hotel-1.jpg"
   },
   {
     "id": 108,
@@ -8008,7 +8932,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_115839_1788589778.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_115839_1788589778.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_115839_1788589778.png"
   },
   {
     "id": 63,
@@ -8023,7 +8948,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_120426_1788590083.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_120426_1788590083.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_120426_1788590083.png"
   },
   {
     "id": 299,
@@ -8038,7 +8964,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_120601_1788590238.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_120601_1788590238.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_120601_1788590238.png"
   },
   {
     "id": 148,
@@ -8053,7 +8980,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_121008_1788590422.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_121008_1788590422.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_121008_1788590422.png"
   },
   {
     "id": 350,
@@ -8068,7 +8996,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_121354_1788590662.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_121354_1788590662.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_121354_1788590662.png"
   },
   {
     "id": 354,
@@ -8083,7 +9012,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_121534_1788590810.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_121534_1788590810.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_121534_1788590810.png"
   },
   {
     "id": 488,
@@ -8098,7 +9028,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-12 12:56:59",
-    "imageUrl": "/crmimage/Hyatt_Place_1768219319.png"
+    "imageUrl": "/crmimage/Hyatt_Place_1768219319.png",
+    "imagePath": "/crmimage/Hyatt_Place_1768219319.png"
   },
   {
     "id": 359,
@@ -8113,7 +9044,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_122137_1788591421.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_122137_1788591421.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_122137_1788591421.png"
   },
   {
     "id": 205,
@@ -8128,7 +9060,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_122845_1788591641.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_122845_1788591641.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_122845_1788591641.png"
   },
   {
     "id": 331,
@@ -8143,7 +9076,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_123207_1788591826.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_123207_1788591826.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_123207_1788591826.png"
   },
   {
     "id": 57,
@@ -8158,7 +9092,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_123703_1788592094.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_123703_1788592094.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_123703_1788592094.png"
   },
   {
     "id": 162,
@@ -8173,7 +9108,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_124012_1788592353.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_124012_1788592353.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_124012_1788592353.png"
   },
   {
     "id": 169,
@@ -8188,7 +9124,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 2,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_124600_1788592665.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_124600_1788592665.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_124600_1788592665.png"
   },
   {
     "id": 171,
@@ -8203,7 +9140,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_124838_1788592787.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_124838_1788592787.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_124838_1788592787.png"
   },
   {
     "id": 74,
@@ -8218,7 +9156,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_125108_1788592946.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_125108_1788592946.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_125108_1788592946.png"
   },
   {
     "id": 319,
@@ -8233,7 +9172,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_125635_1788593207.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_125635_1788593207.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_125635_1788593207.png"
   },
   {
     "id": 473,
@@ -8248,7 +9188,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-24 18:02:59",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_130008_1788593421.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_130008_1788593421.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_130008_1788593421.png"
   },
   {
     "id": 341,
@@ -8263,7 +9204,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_130600_1788593775.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_130600_1788593775.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_130600_1788593775.png"
   },
   {
     "id": 352,
@@ -8278,7 +9220,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_130904_1788594101.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_130904_1788594101.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_130904_1788594101.png"
   },
   {
     "id": 330,
@@ -8293,7 +9236,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_131420_1788594388.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_131420_1788594388.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_131420_1788594388.png"
   },
   {
     "id": 343,
@@ -8308,7 +9252,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_131800_1788594580.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_131800_1788594580.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_131800_1788594580.png"
   },
   {
     "id": 146,
@@ -8323,7 +9268,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_100835_1788756092.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_100835_1788756092.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_100835_1788756092.png"
   },
   {
     "id": 323,
@@ -8338,7 +9284,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_101306_1788756298.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_101306_1788756298.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_101306_1788756298.png"
   },
   {
     "id": 144,
@@ -8353,7 +9300,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_101701_1788756547.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_101701_1788756547.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_101701_1788756547.png"
   },
   {
     "id": 487,
@@ -8368,7 +9316,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-01-12 12:53:40",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_102157_1788756797.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_102157_1788756797.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_102157_1788756797.png"
   },
   {
     "id": 195,
@@ -8383,7 +9332,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_102414_1788756907.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_102414_1788756907.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_102414_1788756907.png"
   },
   {
     "id": 161,
@@ -8398,7 +9348,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_102611_1788757114.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_102611_1788757114.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_102611_1788757114.png"
   },
   {
     "id": 324,
@@ -8413,7 +9364,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_103044_1788757306.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_103044_1788757306.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_103044_1788757306.png"
   },
   {
     "id": 276,
@@ -8428,7 +9380,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_103342_1788757472.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_103342_1788757472.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_103342_1788757472.png"
   },
   {
     "id": 321,
@@ -8443,7 +9396,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_103656_1788757696.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_103656_1788757696.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_103656_1788757696.png"
   },
   {
     "id": 51,
@@ -8458,7 +9412,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_103934_1788757820.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_103934_1788757820.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_103934_1788757820.png"
   },
   {
     "id": 427,
@@ -8473,7 +9428,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-11-27 11:37:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_104543_1788758219.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_104543_1788758219.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_104543_1788758219.png"
   },
   {
     "id": 342,
@@ -8488,7 +9444,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_105026_1788758631.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_105026_1788758631.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_105026_1788758631.png"
   },
   {
     "id": 177,
@@ -8503,7 +9460,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_105932_1788759151.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_105932_1788759151.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_105932_1788759151.png"
   },
   {
     "id": 175,
@@ -8518,7 +9476,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_110405_1788759319.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_110405_1788759319.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_110405_1788759319.png"
   },
   {
     "id": 52,
@@ -8533,7 +9492,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_110833_1788759567.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_110833_1788759567.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_110833_1788759567.png"
   },
   {
     "id": 633,
@@ -8547,7 +9507,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-19 10:58:23"
+    "createdAt": "2026-10-19 10:58:23",
+    "imageUrl": "/crmimage/hotels/dubai-luxury-hotel.jpg",
+    "imagePath": "/crmimage/hotels/dubai-luxury-hotel.jpg"
   },
   {
     "id": 322,
@@ -8562,7 +9524,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/golden-sands-3-hotel-apartments-general-101caca3_1761821278.jpg"
+    "imageUrl": "/crmimage/golden-sands-3-hotel-apartments-general-101caca3_1761821278.jpg",
+    "imagePath": "/crmimage/golden-sands-3-hotel-apartments-general-101caca3_1761821278.jpg"
   },
   {
     "id": 400,
@@ -8577,7 +9540,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-11-13 16:23:17",
-    "imageUrl": "/crmimage/golden-sands-3-hotel-apartments-general-101caca3_1761821278.jpg"
+    "imageUrl": "/crmimage/hotels/dubai-city-apartments.jpg",
+    "imagePath": "/crmimage/hotels/dubai-city-apartments.jpg"
   },
   {
     "id": 109,
@@ -8592,7 +9556,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_115536_1788589591.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_115536_1788589591.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_115536_1788589591.png"
   },
   {
     "id": 147,
@@ -8607,7 +9572,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_111125_1788759785.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_111125_1788759785.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_111125_1788759785.png"
   },
   {
     "id": 333,
@@ -8622,7 +9588,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_111936_1788760199.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_111936_1788760199.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_111936_1788760199.png"
   },
   {
     "id": 99,
@@ -8637,7 +9604,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_112123_1788760361.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_112123_1788760361.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_112123_1788760361.png"
   },
   {
     "id": 292,
@@ -8652,7 +9620,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_112709_1788760667.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_112709_1788760667.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_112709_1788760667.png"
   },
   {
     "id": 313,
@@ -8667,7 +9636,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_112933_1788760821.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_112933_1788760821.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_112933_1788760821.png"
   },
   {
     "id": 160,
@@ -8682,7 +9652,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_113223_1788761004.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_113223_1788761004.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_113223_1788761004.png"
   },
   {
     "id": 362,
@@ -8697,7 +9668,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_132130_1788594759.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_132130_1788594759.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_132130_1788594759.png"
   },
   {
     "id": 298,
@@ -8712,7 +9684,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_113522_1788761156.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_113522_1788761156.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_113522_1788761156.png"
   },
   {
     "id": 204,
@@ -8727,7 +9700,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_113522_1788761290.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_113522_1788761290.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_113522_1788761290.png"
   },
   {
     "id": 312,
@@ -8742,7 +9716,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_113934_1788761456.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_113934_1788761456.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_113934_1788761456.png"
   },
   {
     "id": 685,
@@ -8756,7 +9731,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-18 16:19:44"
+    "createdAt": "2026-11-18 16:19:44",
+    "imageUrl": "/crmimage/hotels/dubai-luxury-hotel.jpg",
+    "imagePath": "/crmimage/hotels/dubai-luxury-hotel.jpg"
   },
   {
     "id": 320,
@@ -8771,7 +9748,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_114156_1788761569.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_114156_1788761569.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_114156_1788761569.png"
   },
   {
     "id": 72,
@@ -8786,7 +9764,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_114358_1788761676.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_114358_1788761676.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_114358_1788761676.png"
   },
   {
     "id": 334,
@@ -8801,7 +9780,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-07_114541_1788761825.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-07_114541_1788761825.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-07_114541_1788761825.png"
   },
   {
     "id": 570,
@@ -8816,7 +9796,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-07-09 13:08:13",
-    "imageUrl": "/crmimage/hotel_1783582693_6a4f4fe547c14.png"
+    "imageUrl": "/crmimage/hotel_1783582693_6a4f4fe547c14.png",
+    "imagePath": "/crmimage/hotel_1783582693_6a4f4fe547c14.png"
   },
   {
     "id": 569,
@@ -8831,7 +9812,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-07-09 13:07:04",
-    "imageUrl": "/crmimage/hotel_1783582624_6a4f4fa00cd75.png"
+    "imageUrl": "/crmimage/hotel_1783582624_6a4f4fa00cd75.png",
+    "imagePath": "/crmimage/hotel_1783582624_6a4f4fa00cd75.png"
   },
   {
     "id": 273,
@@ -8845,7 +9827,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 274,
@@ -8859,7 +9843,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 275,
@@ -8873,7 +9859,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 267,
@@ -8887,7 +9875,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 272,
@@ -8901,7 +9891,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 269,
@@ -8915,7 +9907,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 268,
@@ -8929,7 +9923,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 270,
@@ -8943,7 +9939,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 271,
@@ -8957,7 +9955,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 266,
@@ -8971,7 +9971,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 265,
@@ -8985,7 +9987,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 264,
@@ -8999,7 +10003,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 261,
@@ -9013,7 +10019,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 263,
@@ -9027,7 +10035,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 260,
@@ -9041,7 +10051,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 262,
@@ -9055,7 +10067,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 257,
@@ -9069,7 +10083,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 258,
@@ -9083,7 +10099,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 259,
@@ -9097,7 +10115,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 256,
@@ -9111,7 +10131,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 249,
@@ -9125,7 +10147,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 250,
@@ -9139,7 +10163,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 251,
@@ -9153,7 +10179,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 252,
@@ -9167,7 +10195,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 254,
@@ -9181,7 +10211,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 253,
@@ -9195,7 +10227,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 255,
@@ -9209,7 +10243,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/hill-retreat-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/hill-retreat-resort-1.jpg"
   },
   {
     "id": 246,
@@ -9223,7 +10259,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/kashmir-grand-hotel.jpg",
+    "imagePath": "/crmimage/hotels/kashmir-grand-hotel.jpg"
   },
   {
     "id": 247,
@@ -9237,7 +10275,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 248,
@@ -9251,7 +10291,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 245,
@@ -9265,7 +10307,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 1,
-    "createdAt": "2025-10-11 15:26:37"
+    "createdAt": "2025-10-11 15:26:37",
+    "imageUrl": "/crmimage/hotels/mountain-lodge-facade-1.jpg",
+    "imagePath": "/crmimage/hotels/mountain-lodge-facade-1.jpg"
   },
   {
     "id": 294,
@@ -9280,7 +10324,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_101948_1788583916.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_101948_1788583916.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_101948_1788583916.png"
   },
   {
     "id": 460,
@@ -9295,7 +10340,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-21 08:08:36",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_102332_1788584182.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_102332_1788584182.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_102332_1788584182.png"
   },
   {
     "id": 17,
@@ -9310,7 +10356,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_102729_1788584390.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_102729_1788584390.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_102729_1788584390.png"
   },
   {
     "id": 166,
@@ -9325,7 +10372,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_103240_1788584729.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_103240_1788584729.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_103240_1788584729.png"
   },
   {
     "id": 694,
@@ -9339,7 +10387,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-24 14:14:52"
+    "createdAt": "2026-11-24 14:14:52",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 59,
@@ -9354,7 +10404,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_103633_1788584943.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_103633_1788584943.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_103633_1788584943.png"
   },
   {
     "id": 583,
@@ -9369,7 +10420,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-07-28 14:54:17",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_103955_1788585120.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_103955_1788585120.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_103955_1788585120.png"
   },
   {
     "id": 516,
@@ -9384,7 +10436,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-10 17:45:58",
-    "imageUrl": "/crmimage/hotel_1770725758_698b217e24766.jpg"
+    "imageUrl": "/crmimage/hotel_1770725758_698b217e24766.jpg",
+    "imagePath": "/crmimage/hotel_1770725758_698b217e24766.jpg"
   },
   {
     "id": 718,
@@ -9399,7 +10452,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-11-27 16:44:57",
-    "imageUrl": "/crmimage/images_1770709443.jpg"
+    "imageUrl": "/crmimage/images_1770709443.jpg",
+    "imagePath": "/crmimage/images_1770709443.jpg"
   },
   {
     "id": 118,
@@ -9414,7 +10468,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_104457_1788585498.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_104457_1788585498.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_104457_1788585498.png"
   },
   {
     "id": 49,
@@ -9429,7 +10484,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_104915_1788585668.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_104915_1788585668.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_104915_1788585668.png"
   },
   {
     "id": 714,
@@ -9443,7 +10499,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 10:54:23"
+    "createdAt": "2026-11-27 10:54:23",
+    "imageUrl": "/crmimage/hotels/vietnam-resort-villa.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-resort-villa.jpg"
   },
   {
     "id": 695,
@@ -9457,7 +10515,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-24 14:22:40"
+    "createdAt": "2026-11-24 14:22:40",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 720,
@@ -9472,7 +10532,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-11-27 16:53:48",
-    "imageUrl": "/crmimage/images_1770710603.jpg"
+    "imageUrl": "/crmimage/images_1770710603.jpg",
+    "imagePath": "/crmimage/images_1770710603.jpg"
   },
   {
     "id": 95,
@@ -9487,7 +10548,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_105207_1788585933.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_105207_1788585933.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_105207_1788585933.png"
   },
   {
     "id": 326,
@@ -9502,7 +10564,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_105637_1788586081.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_105637_1788586081.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_105637_1788586081.png"
   },
   {
     "id": 337,
@@ -9517,7 +10580,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_105900_1788586244.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_105900_1788586244.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_105900_1788586244.png"
   },
   {
     "id": 565,
@@ -9532,7 +10596,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-06-21 06:28:45",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_110445_1788586498.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_110445_1788586498.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_110445_1788586498.png"
   },
   {
     "id": 515,
@@ -9547,7 +10612,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-10 17:41:12",
-    "imageUrl": "/crmimage/hotel_1770725472_698b206023482.jpg"
+    "imageUrl": "/crmimage/hotel_1770725472_698b206023482.jpg",
+    "imagePath": "/crmimage/hotel_1770725472_698b206023482.jpg"
   },
   {
     "id": 98,
@@ -9562,7 +10628,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_110906_1788586852.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_110906_1788586852.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_110906_1788586852.png"
   },
   {
     "id": 459,
@@ -9577,7 +10644,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-21 08:07:31",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_111210_1788587044.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_111210_1788587044.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_111210_1788587044.png"
   },
   {
     "id": 517,
@@ -9592,7 +10660,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2026-02-11 11:00:04",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_111441_1788587197.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_111441_1788587197.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_111441_1788587197.png"
   },
   {
     "id": 605,
@@ -9606,7 +10675,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": true,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-24 17:27:17"
+    "createdAt": "2026-09-24 17:27:17",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 64,
@@ -9621,7 +10692,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_113351_1788588360.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_113351_1788588360.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_113351_1788588360.png"
   },
   {
     "id": 693,
@@ -9635,7 +10707,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-24 14:14:13"
+    "createdAt": "2026-11-24 14:14:13",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 48,
@@ -9650,7 +10724,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_112016_1788587540.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_112016_1788587540.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_112016_1788587540.png"
   },
   {
     "id": 458,
@@ -9665,7 +10740,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-21 08:06:50",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_112326_1788587725.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_112326_1788587725.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_112326_1788587725.png"
   },
   {
     "id": 328,
@@ -9680,7 +10756,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_113845_1788588612.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_113845_1788588612.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_113845_1788588612.png"
   },
   {
     "id": 117,
@@ -9695,7 +10772,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_114134_1788588782.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_114134_1788588782.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_114134_1788588782.png"
   },
   {
     "id": 97,
@@ -9710,7 +10788,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_114421_1788588937.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_114421_1788588937.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_114421_1788588937.png"
   },
   {
     "id": 94,
@@ -9725,7 +10804,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_114722_1788589181.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_114722_1788589181.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_114722_1788589181.png"
   },
   {
     "id": 706,
@@ -9739,7 +10819,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 15:32:01"
+    "createdAt": "2026-11-26 15:32:01",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 514,
@@ -9754,7 +10836,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-02-10 17:39:02",
-    "imageUrl": "/crmimage/hotel_1770725342_698b1fde95693.jpg"
+    "imageUrl": "/crmimage/hotel_1770725342_698b1fde95693.jpg",
+    "imagePath": "/crmimage/hotel_1770725342_698b1fde95693.jpg"
   },
   {
     "id": 75,
@@ -9769,7 +10852,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_115340_1788589534.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_115340_1788589534.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_115340_1788589534.png"
   },
   {
     "id": 712,
@@ -9783,7 +10867,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 10:50:37"
+    "createdAt": "2026-11-27 10:50:37",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 592,
@@ -9798,7 +10884,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2026-09-02 17:01:26",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_111815_1788587382.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_111815_1788587382.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_111815_1788587382.png"
   },
   {
     "id": 713,
@@ -9812,7 +10899,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 10:54:01"
+    "createdAt": "2026-11-27 10:54:01",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 8,
@@ -9827,7 +10916,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_115752_1788589762.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_115752_1788589762.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_115752_1788589762.png"
   },
   {
     "id": 338,
@@ -9842,7 +10932,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_120026_1788589897.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_120026_1788589897.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_120026_1788589897.png"
   },
   {
     "id": 325,
@@ -9857,7 +10948,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_120249_1788590074.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_120249_1788590074.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_120249_1788590074.png"
   },
   {
     "id": 719,
@@ -9871,7 +10963,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 16:53:21"
+    "createdAt": "2026-11-27 16:53:21",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 704,
@@ -9885,7 +10979,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 15:29:30"
+    "createdAt": "2026-11-26 15:29:30",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 336,
@@ -9900,7 +10996,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_120608_1788590262.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_120608_1788590262.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_120608_1788590262.png"
   },
   {
     "id": 707,
@@ -9914,7 +11011,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 15:32:35"
+    "createdAt": "2026-11-26 15:32:35",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 106,
@@ -9929,7 +11028,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_121117_1788590562.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_121117_1788590562.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_121117_1788590562.png"
   },
   {
     "id": 300,
@@ -9944,7 +11044,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_121352_1788590697.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_121352_1788590697.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_121352_1788590697.png"
   },
   {
     "id": 295,
@@ -9959,7 +11060,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_122118_1788591198.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_122118_1788591198.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_122118_1788591198.png"
   },
   {
     "id": 18,
@@ -9974,7 +11076,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_122413_1788591345.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_122413_1788591345.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_122413_1788591345.png"
   },
   {
     "id": 65,
@@ -9989,7 +11092,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_122817_1788591610.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_122817_1788591610.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_122817_1788591610.png"
   },
   {
     "id": 603,
@@ -10003,7 +11107,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-24 17:12:11"
+    "createdAt": "2026-09-24 17:12:11",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 701,
@@ -10017,7 +11123,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-25 14:53:25"
+    "createdAt": "2026-11-25 14:53:25",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 721,
@@ -10031,7 +11139,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-27 16:54:16"
+    "createdAt": "2026-11-27 16:54:16",
+    "imageUrl": "/crmimage/hotels/boutique-suite-1.jpg",
+    "imagePath": "/crmimage/hotels/boutique-suite-1.jpg"
   },
   {
     "id": 574,
@@ -10046,7 +11156,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-15 21:17:13",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_120835_1788590441.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_120835_1788590441.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_120835_1788590441.png"
   },
   {
     "id": 705,
@@ -10060,7 +11171,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-26 15:30:19"
+    "createdAt": "2026-11-26 15:30:19",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 96,
@@ -10075,7 +11188,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_123108_1788591743.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_123108_1788591743.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_123108_1788591743.png"
   },
   {
     "id": 586,
@@ -10089,7 +11203,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-08-11 15:17:42"
+    "createdAt": "2026-08-11 15:17:42",
+    "imageUrl": "/crmimage/hotels/vietnam-hanoi-hotel.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-hanoi-hotel.jpg"
   },
   {
     "id": 584,
@@ -10104,7 +11220,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-28 14:54:46",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_123813_1788592166.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_123813_1788592166.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_123813_1788592166.png"
   },
   {
     "id": 335,
@@ -10119,21 +11236,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_124017_1788592311.png"
-  },
-  {
-    "id": 638,
-    "hotelName": "Lotus Home Cafe - Cable Car Station",
-    "destinationId": 5,
-    "destinationName": "Vietnam",
-    "cityId": 298,
-    "cityName": "Phu Quoc",
-    "starCategory": 4,
-    "starRating": 4.6,
-    "isDefault": true,
-    "roomTypesCount": 2,
-    "mealPlansCount": 0,
-    "createdAt": "2026-10-31 15:15:37"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_124017_1788592311.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_124017_1788592311.png"
   },
   {
     "id": 378,
@@ -10148,7 +11252,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-25 19:38:04",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_124948_1788592865.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_124948_1788592865.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_124948_1788592865.png"
   },
   {
     "id": 465,
@@ -10163,7 +11268,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-23 11:59:52",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_125321_1788593081.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_125321_1788593081.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_125321_1788593081.png"
   },
   {
     "id": 615,
@@ -10177,7 +11283,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 5,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-30 12:54:50"
+    "createdAt": "2026-09-30 12:54:50",
+    "imageUrl": "/crmimage/hotels/vietnam-resort-villa.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-resort-villa.jpg"
   },
   {
     "id": 604,
@@ -10192,7 +11300,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-09-24 17:20:01",
-    "imageUrl": "/crmimage/5a848338a9258f7025933044d2e15ec9_1770720634.jpg"
+    "imageUrl": "/crmimage/5a848338a9258f7025933044d2e15ec9_1770720634.jpg",
+    "imagePath": "/crmimage/5a848338a9258f7025933044d2e15ec9_1770720634.jpg"
   },
   {
     "id": 686,
@@ -10206,7 +11315,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-20 17:33:29"
+    "createdAt": "2026-11-20 17:33:29",
+    "imageUrl": "/crmimage/hotels/vietnam-resort-villa.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-resort-villa.jpg"
   },
   {
     "id": 38,
@@ -10221,7 +11332,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_125517_1788593204.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_125517_1788593204.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_125517_1788593204.png"
   },
   {
     "id": 567,
@@ -10236,7 +11348,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-09 03:15:38",
-    "imageUrl": "/crmimage/hotel_1783547138_6a4ec502c44cd.jpg"
+    "imageUrl": "/crmimage/hotel_1783547138_6a4ec502c44cd.jpg",
+    "imagePath": "/crmimage/hotel_1783547138_6a4ec502c44cd.jpg"
   },
   {
     "id": 456,
@@ -10251,7 +11364,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-12-20 12:27:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_125900_1788593427.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_125900_1788593427.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_125900_1788593427.png"
   },
   {
     "id": 566,
@@ -10266,7 +11380,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-06-22 09:03:24",
-    "imageUrl": "/crmimage/hotel_1782099204_6a38ad042ef77.jpg"
+    "imageUrl": "/crmimage/hotel_1782099204_6a38ad042ef77.jpg",
+    "imagePath": "/crmimage/hotel_1782099204_6a38ad042ef77.jpg"
   },
   {
     "id": 16,
@@ -10281,7 +11396,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_130122_1788593614.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_130122_1788593614.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_130122_1788593614.png"
   },
   {
     "id": 619,
@@ -10296,7 +11412,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-10-04 21:18:30",
-    "imageUrl": "/crmimage/hotel_1791128910_6ac2754e9b314.jpg"
+    "imageUrl": "/crmimage/hotel_1791128910_6ac2754e9b314.jpg",
+    "imagePath": "/crmimage/hotel_1791128910_6ac2754e9b314.jpg"
   },
   {
     "id": 635,
@@ -10310,7 +11427,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 2,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-19 15:06:47"
+    "createdAt": "2026-10-19 15:06:47",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 690,
@@ -10324,7 +11443,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-11-23 11:16:30"
+    "createdAt": "2026-11-23 11:16:30",
+    "imageUrl": "/crmimage/hotels/tropical-pool-resort-1.jpg",
+    "imagePath": "/crmimage/hotels/tropical-pool-resort-1.jpg"
   },
   {
     "id": 568,
@@ -10339,7 +11460,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 3,
     "mealPlansCount": 0,
     "createdAt": "2026-07-09 03:19:40",
-    "imageUrl": "/crmimage/hotel_1783547380_6a4ec5f45b089.jpg"
+    "imageUrl": "/crmimage/hotel_1783547380_6a4ec5f45b089.jpg",
+    "imagePath": "/crmimage/hotel_1783547380_6a4ec5f45b089.jpg"
   },
   {
     "id": 452,
@@ -10354,7 +11476,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 0,
     "createdAt": "2025-12-17 13:05:22",
-    "imageUrl": "/crmimage/1001234216_1791585974.jpg"
+    "imageUrl": "/crmimage/hotels/vietnam-resort-villa.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-resort-villa.jpg"
   },
   {
     "id": 153,
@@ -10369,7 +11492,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 4,
     "mealPlansCount": 1,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_131310_1788594249.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_131310_1788594249.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_131310_1788594249.png"
   },
   {
     "id": 634,
@@ -10383,7 +11507,9 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 3,
     "mealPlansCount": 0,
-    "createdAt": "2026-10-19 15:05:43"
+    "createdAt": "2026-10-19 15:05:43",
+    "imageUrl": "/crmimage/hotels/vietnam-resort-villa.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-resort-villa.jpg"
   },
   {
     "id": 618,
@@ -10398,7 +11524,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 1,
     "mealPlansCount": 0,
     "createdAt": "2026-10-04 20:08:36",
-    "imageUrl": "/crmimage/hotel_1791124716_6ac264ece2205.jpg"
+    "imageUrl": "/crmimage/hotel_1791124716_6ac264ece2205.jpg",
+    "imagePath": "/crmimage/hotel_1791124716_6ac264ece2205.jpg"
   },
   {
     "id": 470,
@@ -10413,7 +11540,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-23 18:35:41",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_131442_1788594348.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_131442_1788594348.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_131442_1788594348.png"
   },
   {
     "id": 453,
@@ -10428,7 +11556,8 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "roomTypesCount": 2,
     "mealPlansCount": 0,
     "createdAt": "2025-12-18 11:11:30",
-    "imageUrl": "/crmimage/Screenshot_2026-09-05_131641_1788594454.png"
+    "imageUrl": "/crmimage/Screenshot_2026-09-05_131641_1788594454.png",
+    "imagePath": "/crmimage/Screenshot_2026-09-05_131641_1788594454.png"
   },
   {
     "id": 601,
@@ -10442,8 +11571,10 @@ export const INITIAL_MASTER_HOTELS: MasterHotelRecord[] = [
     "isDefault": false,
     "roomTypesCount": 1,
     "mealPlansCount": 0,
-    "createdAt": "2026-09-17 21:44:25"
-  }
+    "createdAt": "2026-09-17 21:44:25",
+    "imageUrl": "/crmimage/hotels/vietnam-resort-villa.jpg",
+    "imagePath": "/crmimage/hotels/vietnam-resort-villa.jpg"
+  },
 ];
 
 export function toMasterHotelEntity(record: MasterHotelRecord): MasterHotel {
@@ -10470,6 +11601,15 @@ export function toMasterHotelEntity(record: MasterHotelRecord): MasterHotel {
     name,
   }));
 
+  const resolvedImg = sanitizeHotelImageUrl(
+    record.imageUrl ?? record.imagePath,
+    {
+      hotelName: record.hotelName,
+      city: record.cityName,
+      destination: record.destinationName,
+      starCategory: record.starCategory,
+    }
+  );
   return {
     id: String(record.id),
     destinationId: record.destinationId,
@@ -10480,14 +11620,8 @@ export function toMasterHotelEntity(record: MasterHotelRecord): MasterHotel {
     rating: fallbackRating,
     starCategory: record.starCategory,
     category: `${record.starCategory} Star`,
-    imageUrl:
-      resolveCrmImageUrl(record.imageUrl) ||
-      resolveHospitalityFallbackImage({
-        hotelName: record.hotelName,
-        city: record.cityName,
-        destination: record.destinationName,
-        starCategory: record.starCategory,
-      }),
+    imageUrl: resolvedImg,
+    imagePath: resolvedImg,
     roomTypes,
     mealPlans,
     roomTypesList,
@@ -10527,10 +11661,11 @@ export function isExcludedHotelEntry(
 ): boolean {
   if (!hotel) return true;
   const idStr = String(hotel.id ?? '').trim().toLowerCase();
-  if (idStr === '371' || idStr === 'htl-371') return true;
+  if (idStr === '371' || idStr === 'htl-371' || idStr === '638' || idStr === 'htl-638') return true;
   const rawName = hotel.name ?? hotel.hotelName ?? '';
   const cleaned = cleanHotelName(rawName);
-  return !cleaned || normalizeLocationToken(cleaned) === 'by your own';
+  const norm = normalizeLocationToken(cleaned);
+  return !cleaned || norm === 'by your own' || norm.startsWith('lotus home cafe');
 }
 
 function isPreferredHotelCandidate(existing: MasterHotel, candidate: MasterHotel): boolean {
@@ -10630,20 +11765,20 @@ export function deduplicateMasterHotels(list: MasterHotel[]): MasterHotel[] {
     const cleanedCity = cleanHotelLocationText(raw.city || '');
     const cleanedDest = cleanHotelLocationText(raw.destination || '');
 
+    const preparedImageUrl = sanitizeHotelImageUrl(raw.imageUrl ?? raw.imagePath, {
+      hotelName: cleanedName,
+      city: cleanedCity,
+      destination: cleanedDest,
+      starCategory: raw.starCategory,
+    });
     const prepared: MasterHotel = {
       ...raw,
       id: String(raw.id || ''),
       name: cleanedName,
       city: cleanedCity,
       destination: cleanedDest,
-      imageUrl:
-        resolveCrmImageUrl(raw.imageUrl) ||
-        resolveHospitalityFallbackImage({
-          hotelName: cleanedName,
-          city: cleanedCity,
-          destination: cleanedDest,
-          starCategory: raw.starCategory,
-        }),
+      imageUrl: preparedImageUrl,
+      imagePath: preparedImageUrl,
     };
     const idKey = prepared.id.trim();
     const compositeKey = normalizeHotelDedupKey(prepared.name, prepared.city);
@@ -10722,12 +11857,26 @@ export function mergeWithInitialMasterHotels(stored: MasterHotel[]): MasterHotel
           }
         }
         const authMatch = AUTHORITATIVE_HOTEL_BY_ID.get(idStr);
+        const cleanedHotelName = cleanHotelName(h.name);
+        const cleanedCityName = cleanHotelLocationText(h.city || '');
+        const cleanedDestName = cleanHotelLocationText(h.destination || '');
+        const resolvedImg = sanitizeHotelImageUrl(
+          h.imageUrl ?? h.imagePath,
+          {
+            hotelName: cleanedHotelName,
+            city: cleanedCityName,
+            destination: cleanedDestName,
+            starCategory: h.starCategory,
+          },
+          authMatch?.imageUrl
+        );
         return {
           ...h,
-          name: cleanHotelName(h.name),
-          city: cleanHotelLocationText(h.city || ''),
-          destination: cleanHotelLocationText(h.destination || ''),
-          imageUrl: preferCrmImageOrCustom(h.imageUrl, authMatch?.imageUrl),
+          name: cleanedHotelName,
+          city: cleanedCityName,
+          destination: cleanedDestName,
+          imageUrl: resolvedImg,
+          imagePath: resolvedImg,
         };
       })
   );
