@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Deep Twilight Sky Gradient -->
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#060913" />
+      <stop offset="25%" stop-color="#0b1324" />
+      <stop offset="48%" stop-color="#141f3d" />
+      <stop offset="68%" stop-color="#2a2048" />
+      <stop offset="82%" stop-color="#602816" />
+      <stop offset="93%" stop-color="#c2410c" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+
+    <!-- Warm Golden Sun Radial Glow -->
+    <radialGradient id="sunGlow" cx="62%" cy="66%" r="48%">
+      <stop offset="0%" stop-color="#fffbeb" stop-opacity="1" />
+      <stop offset="15%" stop-color="#fef08a" stop-opacity="0.9" />
+      <stop offset="35%" stop-color="#f59e0b" stop-opacity="0.7" />
+      <stop offset="60%" stop-color="#ea580c" stop-opacity="0.35" />
+      <stop offset="85%" stop-color="#7c2d12" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#070c18" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Soft Golden Mist -->
+    <linearGradient id="goldenMist" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.4" />
+      <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#0a1020" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Distant Blue Ridge Gradient -->
+    <linearGradient id="ridgeFar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2e2b58" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#0e172a" stop-opacity="0.95" />
+    </linearGradient>
+
+    <!-- Mid Mountain Ridge Gradient -->
+    <linearGradient id="ridgeMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0a0f1d" />
+    </linearGradient>
+
+    <!-- Foreground Rock Gradient -->
+    <linearGradient id="rockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="35%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#070c18" />
+    </linearGradient>
+  </defs>
+
+  <!-- Sky Base -->
+  <rect width="1440" height="900" fill="url(#skyGrad)" />
+
+  <!-- Radiating Sun Orbs & Rays -->
+  <circle cx="920" cy="580" r="340" fill="url(#sunGlow)" />
+  <circle cx="920" cy="580" r="48" fill="#fffbeb" />
+
+  <!-- Atmospheric Wispy Clouds Across Sunset Sky -->
+  <path d="M 120 460 Q 380 430 680 470 T 1320 440" stroke="#fde047" stroke-width="12" stroke-linecap="round" opacity="0.18" />
+  <path d="M 280 500 Q 640 470 980 510 T 1440 480" stroke="#fb923c" stroke-width="18" stroke-linecap="round" opacity="0.22" />
+  <path d="M 40 540 Q 420 520 840 550 T 1400 530" stroke="#ea580c" stroke-width="15" stroke-linecap="round" opacity="0.18" />
+
+  <!-- Distant Jagged Alpine Peaks -->
+  <path d="M 0 620 L 160 550 L 320 600 L 490 510 L 660 580 L 810 490 L 980 570 L 1140 480 L 1290 580 L 1440 520 L 1440 900 L 0 900 Z" fill="url(#ridgeFar)" />
+
+  <!-- Layer of Misty Sunset Fog -->
+  <rect x="0" y="530" width="1440" height="130" fill="url(#goldenMist)" />
+
+  <!-- Mid-Ground Mountain Ranges & Forest Slopes -->
+  <path d="M 0 670 Q 220 600 480 640 T 960 620 T 1440 630 L 1440 900 L 0 900 Z" fill="url(#ridgeMid)" opacity="0.95" />
+  <path d="M 0 730 Q 300 660 600 710 T 1180 680 T 1440 700 L 1440 900 L 0 900 Z" fill="#0c1322" />
+
+  <!-- Foreground Rocky Crag on the Right -->
+  <path d="M 680 900 L 760 810 L 890 730 Q 1020 690 1160 740 L 1310 810 L 1440 840 L 1440 900 Z" fill="url(#rockGrad)" />
+  <path d="M 820 780 L 910 725 L 990 735 L 1050 780 Z" fill="#1e293b" opacity="0.8" />
+  <path d="M 940 730 L 1060 720 L 1140 760 Z" fill="#0f172a" />
+
+  <!-- THE TRAVELER IN YELLOW HOODIE / JACKET SITTING ON THE BOULDER -->
+  <g transform="translate(970, 615)">
+    <!-- Shadow beneath sitting traveler -->
+    <ellipse cx="45" cy="115" rx="35" ry="8" fill="#03060c" opacity="0.7" />
+
+    <!-- Dark backpack with straps -->
+    <path d="M 18 52 C 10 48, 12 78, 22 92 C 30 96, 38 92, 36 78 Z" fill="#090d16" stroke="#1e293b" stroke-width="1.5" />
+    <path d="M 28 58 L 30 84" stroke="#334155" stroke-width="1.5" stroke-linecap="round" />
+
+    <!-- Head with brown hair / cap -->
+    <circle cx="48" cy="32" r="9" fill="#1c1917" />
+    <!-- Face profile looking towards sunset (left) -->
+    <path d="M 44 28 Q 38 32 42 38" stroke="#ca8a04" stroke-width="1.5" fill="none" />
+
+    <!-- Yellow Jacket / Hoodie Torso (Warm Ochre #d97706 / #b45309) -->
+    <path d="M 32 46 C 36 38, 56 38, 58 46 L 62 82 C 60 88, 38 88, 32 82 Z" fill="#d97706" stroke="#b45309" stroke-width="1.5" />
+    <!-- Jacket hood folds -->
+    <path d="M 38 42 C 44 38, 52 38, 54 44" stroke="#92400e" stroke-width="2" fill="none" />
+    <!-- Jacket zipper line -->
+    <path d="M 46 44 L 46 80" stroke="#78350f" stroke-width="1.5" stroke-dasharray="2 2" />
+
+    <!-- Left Arm resting forward on knee -->
+    <path d="M 42 52 L 48 72 L 64 74" stroke="#d97706" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 42 52 L 48 72 L 64 74" stroke="#92400e" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Hand resting on knee -->
+    <circle cx="64" cy="74" r="3" fill="#f59e0b" />
+
+    <!-- Dark Jeans / Pants sitting with bent knees -->
+    <path d="M 34 82 L 48 88 L 68 84 L 74 112" stroke="#1e293b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 38 84 L 56 94 L 64 114" stroke="#0f172a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Hiking boots on the rock -->
+    <rect x="68" y="108" width="12" height="6" rx="2" fill="#78350f" />
+    <rect x="58" y="110" width="12" height="6" rx="2" fill="#451a03" />
+  </g>
+
+  <!-- Left Foreground Mountain Silhouette with Pines -->
+  <path d="M 0 900 L 0 810 Q 140 780 280 830 L 420 900 Z" fill="#04070f" />
+  <polygon points="40,820 48,785 56,820" fill="#020408" />
+  <polygon points="75,830 84,790 93,830" fill="#020408" />
+  <polygon points="120,845 130,800 140,845" fill="#020408" />
+  <polygon points="180,855 192,805 204,855" fill="#020408" />
+</svg>

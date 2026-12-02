@@ -1,0 +1,13 @@
+export { CitiesPage } from '../master/CitiesPage';
+export { DestinationsPage } from '../master/DestinationsPage';
+export { HotelsPage } from '../master/HotelsPage';
+export { AirlinesPage } from '../master/AirlinesPage';
+export { CruisesPage } from '../master/CruisesPage';
+export { VehiclesPage } from '../master/VehiclesPage';
+export { SightseeingPage } from '../master/SightseeingPage';
+export { AddonServicesPage } from '../master/AddonServicesPage';
+export { VisaTypesPage } from '../master/VisaTypesPage';
+export { TestimonialsPage } from '../master/TestimonialsPage';
+export { GuestReviewsPage } from '../master/GuestReviewsPage';
+export { PdfCoverPhotosPage } from '../master/PdfCoverPhotosPage';
+export { MastersHubPage } from '../master/MastersHubPage';
