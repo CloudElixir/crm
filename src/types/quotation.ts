@@ -16,6 +16,7 @@ export interface NotificationItem {
   targetRoute?: string;
   targetId?: string;
   unread?: boolean;
+  updatedAt?: string;
 }
 
 export type LeadReminderStatus = 'active' | 'snoozed' | 'completed' | 'Overdue' | 'Active' | 'Completed';
@@ -40,6 +41,7 @@ export interface LeadReminder {
   description?: string;
   overdueText?: string;
   createdAt: string;
+  updatedAt?: string;
   snoozedUntil?: string;
   createdBy?: string;
 }
@@ -70,6 +72,8 @@ export interface BookingReminder {
   notes?: string;
   type?: 'departure' | 'payment' | 'voucher' | 'visa' | 'general';
   amount?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type LeadTemperature = 'Hot' | 'Warm' | 'Cold' | 'Fresh';
@@ -98,6 +102,7 @@ export interface Lead {
   status: string;
   followUpDate?: string;
   createdAt: string;
+  updatedAt?: string;
   tags?: string[];
   b2bMode?: boolean;
   receivedVia?: string;
@@ -169,6 +174,7 @@ export interface Client {
   company?: string;
   notes?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Hotel {
@@ -387,6 +393,7 @@ export interface QuotationTemplate {
   usageCount: number;
   createdBy: string;
   createdAt: string;
+  updatedAt?: string;
   status: 'Active' | 'Inactive';
   // Phase 91: Rich reusable quotation folio snapshot
   durationDays?: number;
@@ -447,6 +454,7 @@ export interface Booking {
   profitPercentText?: string;
   status: BookingStatus;
   createdAt: string;
+  updatedAt?: string;
   createdBy?: string;
   paxCount?: number;
   airline?: string;
@@ -502,6 +510,7 @@ export interface Customer {
   state?: string;
   status: 'Active' | 'N/A' | 'Inactive' | string;
   createdAt: string;
+  updatedAt?: string;
   leadId?: string;
   preferredContact?: string;
   preferences?: string;
@@ -560,6 +569,7 @@ export interface Vendor {
   paymentStatus: VendorPaymentStatus;
   status: 'Active' | 'Inactive' | string;
   createdAt: string;
+  updatedAt?: string;
   contractType?: string;
   paymentTerms?: string;
   city?: string;
@@ -581,6 +591,7 @@ export interface MasterCity {
   country: string;
   airportCode: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type DestinationType = 'Domestic' | 'International';
@@ -605,6 +616,7 @@ export interface MasterDestination {
   coverImageUrl?: string;
   policies?: DestinationPolicies;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface HotelRoomType {
@@ -643,6 +655,7 @@ export interface MasterHotel {
   mealPlansList?: HotelMealPlan[];
   isDefault?: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MasterAirline {
@@ -653,6 +666,7 @@ export interface MasterAirline {
   logoUrl?: string;
   imageUrl?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CruiseCabinCategory {
@@ -676,6 +690,7 @@ export interface MasterCruise {
   imageUrl?: string;
   roomTypes?: CruiseCabinCategory[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MasterVehicle {
@@ -686,6 +701,7 @@ export interface MasterVehicle {
   description?: string;
   imageUrl?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MasterSightseeingItem {
@@ -704,6 +720,7 @@ export interface MasterSightseeingItem {
   description?: string;
   remarks?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MasterAddonService {
@@ -713,6 +730,7 @@ export interface MasterAddonService {
   price: number;
   status: 'Active' | 'Inactive';
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MasterVisaSection {
@@ -730,6 +748,7 @@ export interface MasterVisaType {
   status: 'Active' | 'Inactive';
   description?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MasterTestimonial {
@@ -742,6 +761,7 @@ export interface MasterTestimonial {
   status: 'Active' | 'Inactive';
   visible: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface GuestReview {
@@ -754,6 +774,7 @@ export interface GuestReview {
   showInPdf: boolean;
   sortOrder: number;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface PdfCoverPhoto {
@@ -764,6 +785,7 @@ export interface PdfCoverPhoto {
   isDefaultCover: boolean;
   isPrimary?: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface CompanySubscription {
@@ -832,6 +854,7 @@ export interface CompanyProfile {
   socialMedia?: SocialMediaLinks;
   b2bMode?: boolean;
   hidePricingInWeblinkPdf?: boolean;
+  updatedAt?: string;
 }
 
 export type StaffRole = 'Staff' | 'Sales Executive' | 'Operations Manager' | 'Company Admin' | 'Manager' | 'Customer Support' | 'Agency Admin' | 'Company User';
@@ -848,6 +871,7 @@ export interface CompanyStaffUser {
   status: StaffStatus;
   lastLogin: string;
   createdAt: string;
+  updatedAt?: string;
   password?: string;
   pagesGranted: number;
   permissionTemplate?: string;
@@ -867,5 +891,17 @@ export interface PermissionTemplate {
   updatedAt: string;
   isDefault?: boolean;
   permissions?: Record<string, { granted: boolean; scope: 'own' | 'team' | 'all' }>;
+}
+
+export type CrmSyncStatus = 'synced' | 'syncing' | 'local-only' | 'error';
+
+export interface CrmSyncState {
+  status: CrmSyncStatus;
+  isCloudConfigured: boolean;
+  workspaceId: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+  activeListeners: number;
+  pendingWrites: number;
 }
 

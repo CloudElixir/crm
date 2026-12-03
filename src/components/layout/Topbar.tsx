@@ -12,6 +12,10 @@ import {
   Building2,
   KeyRound,
   ArrowUpRight,
+  Cloud,
+  CloudOff,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { useQuotation } from '@/context/QuotationContext';
 
@@ -32,6 +36,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
     notifications,
     bookingReminders,
     markNotificationAsRead,
+    syncStatus,
+    triggerManualSync,
   } = useQuotation();
 
   // 2 hours countdown in seconds: 2 * 60 * 60 = 7200 seconds (starts at 01:59:56)
@@ -42,9 +48,12 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
   // Popover menus state
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showSyncMenu, setShowSyncMenu] = useState(false);
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  const syncRef = useRef<HTMLDivElement>(null);
 
   // Close popovers on click outside
   useEffect(() => {
@@ -54,6 +63,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
       }
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setShowProfileMenu(false);
+      }
+      if (syncRef.current && !syncRef.current.contains(e.target as Node)) {
+        setShowSyncMenu(false);
       }
     };
 
@@ -126,6 +138,63 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
     return (notifications || []).filter((n) => !n.read).length;
   }, [notifications]);
 
+  const syncVisual = useMemo(() => {
+    if (isManualSyncing || syncStatus?.status === 'syncing') {
+      return {
+        label: 'Syncing...',
+        pillClass:
+          'bg-[#EEF2FF] dark:bg-[#1E2642] text-[#4F46E5] dark:text-[#818CF8] border-[#C7D2FE] dark:border-[#313B66]',
+        dotClass: 'bg-[#4F46E5]',
+        Icon: RefreshCw,
+        spin: true,
+      };
+    }
+    if (syncStatus?.status === 'synced') {
+      return {
+        label: 'Cloud Synced',
+        pillClass:
+          'bg-[#ECFDF5] dark:bg-[#064E3B]/40 text-[#047857] dark:text-[#34D399] border-[#A7F3D0] dark:border-[#065F46]',
+        dotClass: 'bg-[#10B981]',
+        Icon: Cloud,
+        spin: false,
+      };
+    }
+    if (syncStatus?.status === 'error') {
+      return {
+        label: 'Sync Issue',
+        pillClass:
+          'bg-[#FEF2F2] dark:bg-[#450A0A]/50 text-[#DC2626] dark:text-[#F87171] border-[#FECACA] dark:border-[#7F1D1D]',
+        dotClass: 'bg-[#EF4444]',
+        Icon: AlertCircle,
+        spin: false,
+      };
+    }
+    return {
+      label: 'Local Sync',
+      pillClass:
+        'bg-[#FFFBEB] dark:bg-[#451A03]/40 text-[#B45309] dark:text-[#FBBF24] border-[#FDE68A] dark:border-[#78350F]',
+      dotClass: 'bg-[#F59E0B]',
+      Icon: CloudOff,
+      spin: false,
+    };
+  }, [syncStatus?.status, isManualSyncing]);
+
+  const handleTriggerSync = async () => {
+    setIsManualSyncing(true);
+    try {
+      await triggerManualSync();
+    } finally {
+      setIsManualSyncing(false);
+    }
+  };
+
+  const formattedLastSync = useMemo(() => {
+    if (!syncStatus?.lastSyncedAt) return 'Not yet synced';
+    const d = new Date(syncStatus.lastSyncedAt);
+    if (Number.isNaN(d.getTime())) return 'Just now';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }, [syncStatus?.lastSyncedAt]);
+
   return (
     <header className="h-14 bg-white dark:bg-[#0F1426] border-b border-[#E2E8F0] dark:border-[#1E253D] px-5 flex items-center justify-between sticky top-0 z-20 flex-shrink-0 transition-colors">
       {/* Left: Sidebar Toggle Button */}
@@ -143,6 +212,95 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
 
       {/* Right Controls */}
       <div className="flex items-center gap-3">
+        {/* 0. Real-Time Sync Status Indicator */}
+        <div className="relative" ref={syncRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setShowSyncMenu((prev) => !prev);
+              setShowNotifMenu(false);
+              setShowProfileMenu(false);
+            }}
+            className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer select-none ${syncVisual.pillClass}`}
+            title={
+              syncStatus?.isCloudConfigured
+                ? 'Real-time Firebase Firestore + non-destructive merge active'
+                : 'Same-browser live tab sync active (awaiting Firebase config for cross-browser cloud sync)'
+            }
+          >
+            <syncVisual.Icon
+              className={`w-3.5 h-3.5 ${syncVisual.spin ? 'animate-spin' : ''}`}
+            />
+            <span className="hidden sm:inline">{syncVisual.label}</span>
+          </button>
+
+          {showSyncMenu && (
+            <div className="w-[330px] bg-white dark:bg-[#151B2E] rounded-2xl border border-[#E2E8F0] dark:border-[#232C47] shadow-2xl overflow-hidden absolute right-0 top-11 z-50 text-left">
+              <div className="px-4 py-3 border-b border-[#F1F5F9] dark:border-[#232C47] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${syncVisual.dotClass}`} />
+                  <span className="text-[13.5px] font-bold text-[#0F172A] dark:text-white">
+                    {syncStatus?.isCloudConfigured
+                      ? 'Cloud Real-Time Sync'
+                      : 'Local Tab Sync Active'}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-[#64748B] dark:text-[#8E98B8]">
+                  {formattedLastSync}
+                </span>
+              </div>
+
+              <div className="p-4 space-y-2.5 text-[12px] text-[#475569] dark:text-[#CBD5E1]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B] dark:text-[#8E98B8]">Workspace</span>
+                  <span className="font-mono font-semibold text-[#0F172A] dark:text-white">
+                    {syncStatus?.workspaceId || 'skyra_holidays_prod'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B] dark:text-[#8E98B8]">Merge Guard</span>
+                  <span className="font-semibold text-[#059669] dark:text-[#34D399]">
+                    Non-Destructive (Keep Edits)
+                  </span>
+                </div>
+                {syncStatus?.isCloudConfigured ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#64748B] dark:text-[#8E98B8]">Live Listeners</span>
+                    <span className="font-semibold text-[#0F172A] dark:text-white">
+                      {syncStatus.activeListeners} Firestore streams
+                    </span>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 p-2.5 text-[11.5px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                    Cross-tab sync is live in this browser. Add{' '}
+                    <code className="font-mono font-semibold">VITE_FIREBASE_API_KEY</code> and{' '}
+                    <code className="font-mono font-semibold">VITE_FIREBASE_PROJECT_ID</code> in
+                    Vercel Environment Variables to sync edits across all devices in real time.
+                  </div>
+                )}
+
+                {syncStatus?.lastError && (
+                  <div className="rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 p-2.5 text-[11.5px] text-red-700 dark:text-red-300">
+                    {syncStatus.lastError}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleTriggerSync}
+                  disabled={isManualSyncing}
+                  className="w-full mt-1 py-2 px-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-60 text-white text-[12.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${isManualSyncing ? 'animate-spin' : ''}`}
+                  />
+                  <span>{isManualSyncing ? 'Syncing...' : 'Sync Now'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* 1. Live Session Countdown Pill */}
         <div className="bg-[#E0F2FE] dark:bg-[#172554] text-[#0284C7] dark:text-[#38BDF8] rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-2xs select-none">
           <Clock className="w-3.5 h-3.5" />
@@ -175,6 +333,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
             onClick={() => {
               setShowNotifMenu(!showNotifMenu);
               setShowProfileMenu(false);
+              setShowSyncMenu(false);
             }}
             className={`relative p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/5 transition-colors cursor-pointer text-[#334155] dark:text-[#CBD5E1] ${
               showNotifMenu ? 'bg-[#EEF2FF] dark:bg-[#1E2642] text-[#4F46E5] dark:text-[#818CF8]' : ''
@@ -266,6 +425,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
             onClick={() => {
               setShowProfileMenu(!showProfileMenu);
               setShowNotifMenu(false);
+              setShowSyncMenu(false);
             }}
             className="w-9 h-9 rounded-full bg-gradient-to-br from-[#6366F1] to-[#38BDF8] text-white font-bold text-[13.5px] flex items-center justify-center cursor-pointer shadow-xs select-none hover:opacity-95 transition-opacity"
             title={`Account (${displayName})`}

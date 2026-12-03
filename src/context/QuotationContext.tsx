@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   Quotation,
   Client,
@@ -33,6 +33,7 @@ import {
   LeadLog,
   CompanyStaffUser,
   PermissionTemplate,
+  CrmSyncState,
 } from '@/types/quotation';
 import {
   DEFAULT_SKYRA_GUEST_REVIEWS,
@@ -123,6 +124,18 @@ import {
   getViewOnlyPermissions,
 } from '@/data/permissionMatrixData';
 import { buildTemplatePayloadFromQuotation } from '@/lib/quotationTemplateMapper';
+import {
+  SyncCollectionKey,
+  SyncableRecord,
+  crmCloudSync,
+  loadLocalTombstones,
+  nonDestructiveMergeCollection,
+  nonDestructiveMergeSingleton,
+  recordLocalTombstone,
+  saveLocalTombstones,
+  stableHashString,
+  stampRecordForSync,
+} from '@/lib/cloudSync';
 
 const STORAGE_KEY_QUOTATIONS = 'travelcrm_quotations_v2';
 const STORAGE_KEY_CLIENTS = 'travelcrm_clients_v2';
@@ -535,6 +548,10 @@ interface QuotationContextType {
   // Demo Reset & Clean Wipe
   resetDemoData: () => void;
   wipeAllCrmData: () => void;
+  // Real-Time Cloud & Cross-Tab Sync
+  syncStatus: CrmSyncState;
+  isCloudSyncConfigured: boolean;
+  triggerManualSync: () => Promise<void>;
 }
 
 export const defaultMockLeads: Lead[] = [];
@@ -571,6 +588,163 @@ export function runCleanEmptyWipeIfNeeded(forceWipe = false): void {
 }
 
 export const QuotationContext = createContext<QuotationContextType | undefined>(undefined);
+
+const SYNC_STORAGE_KEY_MAP: Partial<Record<SyncCollectionKey, string>> = {
+  leads: STORAGE_KEY_LEADS,
+  quotations: STORAGE_KEY_QUOTATIONS,
+  masterDestinations: STORAGE_KEY_MASTER_DESTINATIONS,
+  masterCities: STORAGE_KEY_MASTER_CITIES,
+  masterHotels: STORAGE_KEY_MASTER_HOTELS,
+  masterSightseeing: STORAGE_KEY_MASTER_SIGHTSEEING,
+  masterAirlines: STORAGE_KEY_MASTER_AIRLINES,
+  pdfCoverPhotos: STORAGE_KEY_PDF_COVER_PHOTOS,
+  bookings: STORAGE_KEY_BOOKINGS,
+  customers: STORAGE_KEY_CUSTOMERS,
+  vendors: STORAGE_KEY_VENDORS,
+  masterCruises: STORAGE_KEY_MASTER_CRUISES,
+  masterVehicles: STORAGE_KEY_MASTER_VEHICLES,
+  masterAddonServices: STORAGE_KEY_MASTER_ADDON_SERVICES,
+  masterVisaTypes: STORAGE_KEY_MASTER_VISA_TYPES,
+  masterTestimonials: STORAGE_KEY_MASTER_TESTIMONIALS,
+  guestReviews: STORAGE_KEY_GUEST_REVIEWS,
+  quotationTemplates: STORAGE_KEY_TEMPLATES,
+  leadReminders: STORAGE_KEY_LEAD_REMINDERS,
+  bookingReminders: STORAGE_KEY_REMINDERS,
+  notifications: STORAGE_KEY_NOTIFICATIONS,
+  conversations: STORAGE_KEY_CONVERSATIONS,
+  clients: STORAGE_KEY_CLIENTS,
+  leadLogs: STORAGE_KEY_LEAD_LOGS,
+  staffUsers: STORAGE_KEY_STAFF_USERS,
+  permissionTemplates: STORAGE_KEY_PERMISSION_TEMPLATES,
+  companyProfile: STORAGE_KEY_COMPANY_PROFILE,
+};
+
+function useSyncedCollection<T extends SyncableRecord>(
+  collectionKey: SyncCollectionKey,
+  storageKey: string,
+  state: T[],
+  setState: React.Dispatch<React.SetStateAction<T[]>>,
+  postMergeNormalize?: (items: T[]) => T[],
+  getSemanticKey?: (item: T) => string
+) {
+  const mountedRef = useRef(false);
+  const skipNextRemotePushRef = useRef(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const postMergeNormalizeRef = useRef(postMergeNormalize);
+  postMergeNormalizeRef.current = postMergeNormalize;
+  const getSemanticKeyRef = useRef(getSemanticKey);
+  getSemanticKeyRef.current = getSemanticKey;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch (e) {
+      console.error(`Failed to save ${collectionKey} to localStorage:`, e);
+    }
+
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+
+    const skipRemotePush = skipNextRemotePushRef.current;
+    skipNextRemotePushRef.current = false;
+
+    crmCloudSync.scheduleCollectionSync(collectionKey, state, storageKey, {
+      skipRemotePush,
+    });
+  }, [collectionKey, storageKey, state]);
+
+  useEffect(() => {
+    return crmCloudSync.registerCollectionHandler(
+      collectionKey,
+      ({ items, tombstones }) => {
+        if (!Array.isArray(items)) return;
+        const remoteTyped = items as T[];
+        setState((prev) => {
+          const allTombstones = loadLocalTombstones();
+          const merged = nonDestructiveMergeCollection({
+            localItems: prev,
+            remoteItems: remoteTyped,
+            localTombstones: allTombstones[collectionKey] || {},
+            remoteTombstones: tombstones,
+            getSemanticKey: getSemanticKeyRef.current,
+          });
+          const normalizer = postMergeNormalizeRef.current;
+          const normalized = normalizer ? normalizer(merged.items) : merged.items;
+
+          saveLocalTombstones({
+            ...allTombstones,
+            [collectionKey]: merged.tombstones,
+          });
+
+          const localHash = stableHashString(JSON.stringify(prev));
+          const mergedHash = stableHashString(JSON.stringify(normalized));
+          if (localHash === mergedHash) {
+            return prev;
+          }
+
+          const remoteHash = stableHashString(JSON.stringify(remoteTyped));
+          skipNextRemotePushRef.current = mergedHash === remoteHash;
+          return normalized;
+        });
+      },
+      () => stateRef.current
+    );
+  }, [collectionKey, setState]);
+}
+
+function useSyncedSingleton<T extends SyncableRecord>(
+  collectionKey: SyncCollectionKey,
+  storageKey: string,
+  state: T,
+  setState: React.Dispatch<React.SetStateAction<T>>
+) {
+  const mountedRef = useRef(false);
+  const skipNextRemotePushRef = useRef(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch (e) {
+      console.error(`Failed to save ${collectionKey} to localStorage:`, e);
+    }
+
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+
+    const skipRemotePush = skipNextRemotePushRef.current;
+    skipNextRemotePushRef.current = false;
+
+    crmCloudSync.scheduleCollectionSync(collectionKey, state, storageKey, {
+      skipRemotePush,
+    });
+  }, [collectionKey, storageKey, state]);
+
+  useEffect(() => {
+    return crmCloudSync.registerCollectionHandler(
+      collectionKey,
+      ({ items }) => {
+        if (!items || typeof items !== 'object' || Array.isArray(items)) return;
+        const remoteTyped = items as T;
+        setState((prev) => {
+          const merged = nonDestructiveMergeSingleton(prev, remoteTyped);
+          if (!merged.changedLocal) return prev;
+          const mergedHash = stableHashString(JSON.stringify(merged.value));
+          const remoteHash = stableHashString(JSON.stringify(remoteTyped));
+          skipNextRemotePushRef.current = mergedHash === remoteHash;
+          return merged.value;
+        });
+      },
+      () => stateRef.current
+    );
+  }, [collectionKey, setState]);
+}
 
 export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   runCleanEmptyWipeIfNeeded(false);
@@ -785,40 +959,40 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   const addNotification = (item: Omit<NotificationItem, 'id' | 'timestamp' | 'read'>) => {
+    const nowIso = new Date().toISOString();
     const newItem: NotificationItem = {
       ...item,
       id: `notif-${Date.now().toString(36)}`,
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
+      updatedAt: nowIso,
       read: false,
     };
     setNotifications((prev) => [newItem, ...prev]);
   };
 
   const markNotificationAsRead = (id: string) => {
+    const nowIso = new Date().toISOString();
     setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      prev.map((n) => (n.id === id ? { ...n, read: true, updatedAt: nowIso } : n))
     );
   };
 
   const markAllNotificationsAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true, updatedAt: nowIso })));
   };
 
   const deleteNotification = (id: string) => {
+    recordLocalTombstone('notifications', id);
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
   const clearNotifications = () => {
+    recordLocalTombstone('notifications', notifications.map((n) => n.id));
     setNotifications([]);
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_NOTIFICATIONS, JSON.stringify(notifications));
-    } catch (e) {
-      console.error('Failed to save notifications to localStorage:', e);
-    }
-  }, [notifications]);
+  useSyncedCollection('notifications', STORAGE_KEY_NOTIFICATIONS, notifications, setNotifications);
 
   const [leadReminders, setLeadReminders] = useState<LeadReminder[]>(() => {
     try {
@@ -836,28 +1010,33 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const addLeadReminder = (
     reminder: Omit<LeadReminder, 'id' | 'createdAt'>
   ): LeadReminder => {
+    const nowIso = new Date().toISOString();
     const newReminder: LeadReminder = {
       ...reminder,
       id: `lrem-${Date.now().toString(36)}`,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
     setLeadReminders((prev) => [newReminder, ...prev]);
     return newReminder;
   };
 
   const updateLeadReminder = (id: string, updates: Partial<LeadReminder>) => {
+    const nowIso = new Date().toISOString();
     setLeadReminders((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
+      prev.map((r) => (r.id === id ? { ...r, ...updates, updatedAt: nowIso } : r))
     );
   };
 
   const toggleLeadReminderComplete = (id: string) => {
+    const nowIso = new Date().toISOString();
     setLeadReminders((prev) =>
       prev.map((r) =>
         r.id === id
           ? {
               ...r,
               status: r.status === 'completed' ? 'active' : 'completed',
+              updatedAt: nowIso,
             }
           : r
       )
@@ -865,6 +1044,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const snoozeLeadReminder = (id: string, hoursOrDate?: number | string) => {
+    const nowIso = new Date().toISOString();
     setLeadReminders((prev) =>
       prev.map((r) => {
         if (r.id !== id) return r;
@@ -880,22 +1060,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           status: 'snoozed',
           snoozedUntil: newDue,
           dueDateTime: newDue,
+          updatedAt: nowIso,
         };
       })
     );
   };
 
   const deleteLeadReminder = (id: string) => {
+    recordLocalTombstone('leadReminders', id);
     setLeadReminders((prev) => prev.filter((r) => r.id !== id));
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_LEAD_REMINDERS, JSON.stringify(leadReminders));
-    } catch (e) {
-      console.error('Failed to save lead reminders to localStorage:', e);
-    }
-  }, [leadReminders]);
+  useSyncedCollection('leadReminders', STORAGE_KEY_LEAD_REMINDERS, leadReminders, setLeadReminders);
 
   const [conversations, setConversations] = useState<ClientConversation[]>(() => {
     try {
@@ -951,6 +1127,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteConversation = (id: string) => {
+    recordLocalTombstone('conversations', id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
   };
 
@@ -958,13 +1135,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setConversations([]);
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_CONVERSATIONS, JSON.stringify(conversations));
-    } catch (e) {
-      console.error('Failed to save conversations to localStorage:', e);
-    }
-  }, [conversations]);
+  useSyncedCollection('conversations', STORAGE_KEY_CONVERSATIONS, conversations, setConversations);
 
   const [customers, setCustomers] = useState<Customer[]>(() => {
     try {
@@ -992,6 +1163,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `cust-${Date.now().toString(36)}`,
       customerCode: code,
       createdAt: createdDateStr,
+      updatedAt: now.toISOString(),
     };
 
     setCustomers((prev) => [newCustomer, ...prev]);
@@ -999,22 +1171,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateCustomer = (id: string, updates: Partial<Customer>) => {
+    const nowIso = new Date().toISOString();
     setCustomers((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updates } : c))
+      prev.map((c) => (c.id === id ? { ...c, ...updates, updatedAt: nowIso } : c))
     );
   };
 
   const deleteCustomer = (id: string) => {
+    recordLocalTombstone('customers', id);
     setCustomers((prev) => prev.filter((c) => c.id !== id));
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_CUSTOMERS, JSON.stringify(customers));
-    } catch (e) {
-      console.error('Failed to save customers to localStorage:', e);
-    }
-  }, [customers]);
+  useSyncedCollection('customers', STORAGE_KEY_CUSTOMERS, customers, setCustomers);
 
   const [vendors, setVendors] = useState<Vendor[]>(() => {
     try {
@@ -1042,6 +1210,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `ven-${Date.now().toString(36)}`,
       vendorCode: code,
       createdAt: createdDateStr,
+      updatedAt: now.toISOString(),
     };
 
     setVendors((prev) => [newVendor, ...prev]);
@@ -1049,22 +1218,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateVendor = (id: string, updates: Partial<Vendor>) => {
+    const nowIso = new Date().toISOString();
     setVendors((prev) =>
-      prev.map((v) => (v.id === id ? { ...v, ...updates } : v))
+      prev.map((v) => (v.id === id ? { ...v, ...updates, updatedAt: nowIso } : v))
     );
   };
 
   const deleteVendor = (id: string) => {
+    recordLocalTombstone('vendors', id);
     setVendors((prev) => prev.filter((v) => v.id !== id));
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_VENDORS, JSON.stringify(vendors));
-    } catch (e) {
-      console.error('Failed to save vendors to localStorage:', e);
-    }
-  }, [vendors]);
+  useSyncedCollection('vendors', STORAGE_KEY_VENDORS, vendors, setVendors);
 
   // Master Cities
   const [masterCities, setMasterCities] = useState<MasterCity[]>(() => {
@@ -1117,16 +1282,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       airportCode: cleanCode,
       id: `city-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterCities((prev) => deduplicateMasterCities([newCity, ...prev]));
     return newCity;
   };
 
   const deleteCity = (id: string) => {
+    recordLocalTombstone('masterCities', id);
     setMasterCities((prev) => prev.filter((c) => c.id !== id));
   };
 
   const updateCity = (id: string, updates: Partial<MasterCity>) => {
+    const nowIso = new Date().toISOString();
     setMasterCities((prev) =>
       deduplicateMasterCities(
         prev.map((c) =>
@@ -1138,6 +1306,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   updates.airportCode !== undefined
                     ? updates.airportCode.trim().toUpperCase()
                     : c.airportCode,
+                updatedAt: nowIso,
               }
             : c
         )
@@ -1145,13 +1314,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_CITIES, JSON.stringify(masterCities));
-    } catch (e) {
-      console.error('Failed to save master cities:', e);
-    }
-  }, [masterCities]);
+  useSyncedCollection(
+    'masterCities',
+    STORAGE_KEY_MASTER_CITIES,
+    masterCities,
+    setMasterCities,
+    deduplicateMasterCities,
+    (c) =>
+      `${normalizeDestinationKey(c.destinationName || c.country || '')}::${String(
+        c.name || ''
+      )
+        .trim()
+        .toLowerCase()}`
+  );
 
   // Master Destinations
   const [masterDestinations, setMasterDestinations] = useState<MasterDestination[]>(() => {
@@ -1179,12 +1354,14 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       masterDestinations
     );
     if (existing) {
-      const merged = mergeMasterDestinationRecords(existing, {
-        ...existing,
-        ...data,
-        id: existing.id,
-        name: cleanName || existing.name,
-      });
+      const merged = stampRecordForSync(
+        mergeMasterDestinationRecords(existing, {
+          ...existing,
+          ...data,
+          id: existing.id,
+          name: cleanName || existing.name,
+        })
+      );
       setMasterDestinations((prev) =>
         deduplicateMasterDestinations(
           prev.map((d) => (String(d.id) === String(existing.id) ? merged : d))
@@ -1210,6 +1387,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       coverImageUrl: resolvedImg,
       id: `dest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterDestinations((prev) => deduplicateMasterDestinations([newDest, ...prev]));
     if (resolvedImg) {
@@ -1219,6 +1397,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteDestination = (id: string) => {
+    recordLocalTombstone('masterDestinations', id);
     setMasterDestinations((prev) => prev.filter((d) => d.id !== id));
   };
 
@@ -1227,6 +1406,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextDestName =
       updates.name !== undefined ? cleanDestinationName(updates.name) : matched?.name || '';
     const nextImg = (updates.coverImageUrl || updates.imageUrl || '').trim();
+    const nowIso = new Date().toISOString();
     setMasterDestinations((prev) =>
       deduplicateMasterDestinations(
         prev.map((d) =>
@@ -1241,6 +1421,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   updates.country !== undefined
                     ? cleanDestinationName(updates.country)
                     : d.country,
+                updatedAt: nowIso,
               }
             : d
         )
@@ -1251,13 +1432,14 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_DESTINATIONS, JSON.stringify(masterDestinations));
-    } catch (e) {
-      console.error('Failed to save master destinations:', e);
-    }
-  }, [masterDestinations]);
+  useSyncedCollection(
+    'masterDestinations',
+    STORAGE_KEY_MASTER_DESTINATIONS,
+    masterDestinations,
+    setMasterDestinations,
+    deduplicateMasterDestinations,
+    (d) => normalizeDestinationKey(d.name)
+  );
 
   // Master Hotels
   const [masterHotels, setMasterHotels] = useState<MasterHotel[]>(() => {
@@ -1304,16 +1486,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       masterHotels
     );
     if (existing) {
-      const merged = mergeMasterHotelRecords(
-        {
-          ...existing,
-          ...data,
-          id: existing.id,
-          name: cleanedName || existing.name,
-          city: cleanedCity || existing.city,
-          destination: cleanedDest || existing.destination,
-        },
-        existing
+      const merged = stampRecordForSync(
+        mergeMasterHotelRecords(
+          {
+            ...existing,
+            ...data,
+            id: existing.id,
+            name: cleanedName || existing.name,
+            city: cleanedCity || existing.city,
+            destination: cleanedDest || existing.destination,
+          },
+          existing
+        )
       );
       setMasterHotels((prev) =>
         deduplicateMasterHotels(
@@ -1348,16 +1532,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       imageUrl: uniqueImg,
       imagePath: uniqueImg,
       createdAt: createdStamp,
+      updatedAt: new Date().toISOString(),
     };
     setMasterHotels((prev) => ensureUniqueMasterHotelImages(deduplicateMasterHotels([newHotel, ...prev])));
     return newHotel;
   };
 
   const deleteHotel = (id: string) => {
+    recordLocalTombstone('masterHotels', id);
     setMasterHotels((prev) => prev.filter((h) => h.id !== id));
   };
 
   const updateHotel = (id: string, updates: Partial<MasterHotel>) => {
+    const nowIso = new Date().toISOString();
     setMasterHotels((prev) =>
       ensureUniqueMasterHotelImages(
         deduplicateMasterHotels(
@@ -1391,6 +1578,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                       : updates.imageUrl !== undefined
                         ? updates.imageUrl
                         : h.imagePath ?? h.imageUrl,
+                  updatedAt: nowIso,
                 }
               : h
           )
@@ -1400,13 +1588,13 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_HOTELS, JSON.stringify(masterHotels));
-    } catch (e) {
-      console.error('Failed to save master hotels:', e);
-    }
-  }, [masterHotels]);
+  useSyncedCollection(
+    'masterHotels',
+    STORAGE_KEY_MASTER_HOTELS,
+    masterHotels,
+    setMasterHotels,
+    (items) => ensureUniqueMasterHotelImages(deduplicateMasterHotels(items))
+  );
 
   // Master Airlines
   const [masterAirlines, setMasterAirlines] = useState<MasterAirline[]>(() => {
@@ -1435,13 +1623,15 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
 
     if (existing) {
-      const merged = mergeMasterAirlineRecords(existing, {
-        ...existing,
-        ...data,
-        id: existing.id,
-        name: cleanedName,
-        iataCode: cleanCode || existing.iataCode,
-      });
+      const merged = stampRecordForSync(
+        mergeMasterAirlineRecords(existing, {
+          ...existing,
+          ...data,
+          id: existing.id,
+          name: cleanedName,
+          iataCode: cleanCode || existing.iataCode,
+        })
+      );
       setMasterAirlines((prev) =>
         deduplicateMasterAirlines(
           prev.map((a) => (String(a.id) === String(existing.id) ? merged : a))
@@ -1456,16 +1646,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       iataCode: cleanCode,
       id: `air-${Date.now().toString(36)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterAirlines((prev) => deduplicateMasterAirlines([newAirline, ...prev]));
     return newAirline;
   };
 
   const deleteAirline = (id: string) => {
+    recordLocalTombstone('masterAirlines', id);
     setMasterAirlines((prev) => prev.filter((a) => a.id !== id));
   };
 
   const updateAirline = (id: string, updates: Partial<MasterAirline>) => {
+    const nowIso = new Date().toISOString();
     setMasterAirlines((prev) =>
       deduplicateMasterAirlines(
         prev.map((a) =>
@@ -1478,6 +1671,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   updates.iataCode !== undefined
                     ? updates.iataCode.trim().toUpperCase()
                     : a.iataCode,
+                updatedAt: nowIso,
               }
             : a
         )
@@ -1485,13 +1679,17 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_AIRLINES, JSON.stringify(masterAirlines));
-    } catch (e) {
-      console.error('Failed to save master airlines:', e);
-    }
-  }, [masterAirlines]);
+  useSyncedCollection(
+    'masterAirlines',
+    STORAGE_KEY_MASTER_AIRLINES,
+    masterAirlines,
+    setMasterAirlines,
+    deduplicateMasterAirlines,
+    (a) =>
+      `${cleanAirlineName(a.name).toLowerCase()}::${String(a.iataCode || '')
+        .trim()
+        .toUpperCase()}`
+  );
 
   // Master Cruises
   const [masterCruises, setMasterCruises] = useState<MasterCruise[]>(() => {
@@ -1528,28 +1726,33 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       city: cleanCity || undefined,
       id: `cru-${Date.now().toString(36)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterCruises((prev) => deduplicateMasterCruises([newCruise, ...prev]));
     return newCruise;
   };
 
   const deleteCruise = (id: string) => {
+    recordLocalTombstone('masterCruises', id);
     setMasterCruises((prev) => prev.filter((c) => c.id !== id));
   };
 
   const updateCruise = (id: string, updates: Partial<MasterCruise>) => {
+    const nowIso = new Date().toISOString();
     setMasterCruises((prev) =>
-      deduplicateMasterCruises(prev.map((c) => (c.id === id ? { ...c, ...updates } : c)))
+      deduplicateMasterCruises(
+        prev.map((c) => (c.id === id ? { ...c, ...updates, updatedAt: nowIso } : c))
+      )
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_CRUISES, JSON.stringify(masterCruises));
-    } catch (e) {
-      console.error('Failed to save master cruises:', e);
-    }
-  }, [masterCruises]);
+  useSyncedCollection(
+    'masterCruises',
+    STORAGE_KEY_MASTER_CRUISES,
+    masterCruises,
+    setMasterCruises,
+    deduplicateMasterCruises
+  );
 
   // Master Vehicles
   const [masterVehicles, setMasterVehicles] = useState<MasterVehicle[]>(() => {
@@ -1582,28 +1785,33 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       name: cleanName,
       id: `veh-${Date.now().toString(36)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterVehicles((prev) => deduplicateMasterVehicles([newVehicle, ...prev]));
     return newVehicle;
   };
 
   const deleteVehicle = (id: string) => {
+    recordLocalTombstone('masterVehicles', id);
     setMasterVehicles((prev) => prev.filter((v) => v.id !== id));
   };
 
   const updateVehicle = (id: string, updates: Partial<MasterVehicle>) => {
+    const nowIso = new Date().toISOString();
     setMasterVehicles((prev) =>
-      deduplicateMasterVehicles(prev.map((v) => (v.id === id ? { ...v, ...updates } : v)))
+      deduplicateMasterVehicles(
+        prev.map((v) => (v.id === id ? { ...v, ...updates, updatedAt: nowIso } : v))
+      )
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_VEHICLES, JSON.stringify(masterVehicles));
-    } catch (e) {
-      console.error('Failed to save master vehicles:', e);
-    }
-  }, [masterVehicles]);
+  useSyncedCollection(
+    'masterVehicles',
+    STORAGE_KEY_MASTER_VEHICLES,
+    masterVehicles,
+    setMasterVehicles,
+    deduplicateMasterVehicles
+  );
 
   // Master Sightseeing
   const [masterSightseeing, setMasterSightseeing] = useState<MasterSightseeingItem[]>(() => {
@@ -1691,18 +1899,20 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       masterSightseeing
     );
     if (existing) {
-      const merged = mergeMasterSightseeingRecords(
-        {
-          ...existing,
-          ...data,
-          id: existing.id,
-          title: cleanedTitle || existing.title,
-          city: cleanedCity || existing.city,
-          destination: cleanedDest || existing.destination,
-          imageUrl: data.imageUrl ? resolvedImageUrl : existing.imageUrl || resolvedImageUrl,
-          destinationImageUrl: resolvedDestImageUrl || existing.destinationImageUrl,
-        },
-        existing
+      const merged = stampRecordForSync(
+        mergeMasterSightseeingRecords(
+          {
+            ...existing,
+            ...data,
+            id: existing.id,
+            title: cleanedTitle || existing.title,
+            city: cleanedCity || existing.city,
+            destination: cleanedDest || existing.destination,
+            imageUrl: data.imageUrl ? resolvedImageUrl : existing.imageUrl || resolvedImageUrl,
+            destinationImageUrl: resolvedDestImageUrl || existing.destinationImageUrl,
+          },
+          existing
+        )
       );
       setMasterSightseeing((prev) =>
         deduplicateMasterSightseeing(
@@ -1721,16 +1931,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       imageUrl: resolvedImageUrl,
       destinationImageUrl: resolvedDestImageUrl,
       createdAt: createdStamp,
+      updatedAt: new Date().toISOString(),
     };
     setMasterSightseeing((prev) => deduplicateMasterSightseeing([newItem, ...prev]));
     return newItem;
   };
 
   const deleteSightseeing = (id: string) => {
+    recordLocalTombstone('masterSightseeing', id);
     setMasterSightseeing((prev) => prev.filter((s) => s.id !== id));
   };
 
   const updateSightseeing = (id: string, updates: Partial<MasterSightseeingItem>) => {
+    const nowIso = new Date().toISOString();
     setMasterSightseeing((prev) =>
       deduplicateMasterSightseeing(
         prev
@@ -1776,6 +1989,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               destination: nextDest,
               imageUrl: syncedImg,
               destinationImageUrl: syncedDestImg,
+              updatedAt: nowIso,
             };
           })
           .filter((s) => !isJunkSightseeingTitle(s.title))
@@ -1784,6 +1998,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const swapSightseeingOrder = (id1: string, id2: string) => {
+    const nowIso = new Date().toISOString();
     setMasterSightseeing((prev) => {
       const item1 = prev.find((s) => s.id === id1);
       const item2 = prev.find((s) => s.id === id2);
@@ -1791,22 +2006,29 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const order1 = item1.order ?? 1;
       const order2 = item2.order ?? 2;
       return prev.map((s) => {
-        if (s.id === id1) return { ...s, order: order2 };
-        if (s.id === id2) return { ...s, order: order1 };
+        if (s.id === id1) return { ...s, order: order2, updatedAt: nowIso };
+        if (s.id === id2) return { ...s, order: order1, updatedAt: nowIso };
         return s;
       });
     });
   };
 
+  useSyncedCollection(
+    'masterSightseeing',
+    STORAGE_KEY_MASTER_SIGHTSEEING,
+    masterSightseeing,
+    setMasterSightseeing,
+    deduplicateMasterSightseeing
+  );
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY_MASTER_SIGHTSEEING, JSON.stringify(masterSightseeing));
       localStorage.setItem(
         STORAGE_KEY_MASTER_SIGHTSEEING_VERSION,
         MASTER_SIGHTSEEING_SCHEMA_VERSION
       );
     } catch (e) {
-      console.error('Failed to save master sightseeing:', e);
+      console.error('Failed to save master sightseeing version:', e);
     }
   }, [masterSightseeing]);
 
@@ -1840,16 +2062,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
 
     if (existing) {
-      const merged = mergeMasterAddonRecords(
-        {
-          ...existing,
-          ...data,
-          id: existing.id,
-          name: cleanedName || existing.name,
-          description: cleanedDesc && cleanedDesc !== '—' ? cleanedDesc : existing.description,
-          price: Number.isFinite(Number(data.price)) ? Number(data.price) : existing.price,
-        },
-        existing
+      const merged = stampRecordForSync(
+        mergeMasterAddonRecords(
+          {
+            ...existing,
+            ...data,
+            id: existing.id,
+            name: cleanedName || existing.name,
+            description: cleanedDesc && cleanedDesc !== '—' ? cleanedDesc : existing.description,
+            price: Number.isFinite(Number(data.price)) ? Number(data.price) : existing.price,
+          },
+          existing
+        )
       );
       setMasterAddonServices((prev) =>
         deduplicateMasterAddonServices(
@@ -1866,16 +2090,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       price: Number(data.price) || 0,
       id: `addon-${Date.now().toString(36)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterAddonServices((prev) => deduplicateMasterAddonServices([newService, ...prev]));
     return newService;
   };
 
   const deleteAddonService = (id: string) => {
+    recordLocalTombstone('masterAddonServices', id);
     setMasterAddonServices((prev) => prev.filter((a) => a.id !== id));
   };
 
   const updateAddonService = (id: string, updates: Partial<MasterAddonService>) => {
+    const nowIso = new Date().toISOString();
     setMasterAddonServices((prev) =>
       deduplicateMasterAddonServices(
         prev.map((a) =>
@@ -1888,6 +2115,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   updates.description !== undefined
                     ? stripAddonFormatting(updates.description) || '—'
                     : a.description,
+                updatedAt: nowIso,
               }
             : a
         )
@@ -1895,13 +2123,13 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_ADDON_SERVICES, JSON.stringify(masterAddonServices));
-    } catch (e) {
-      console.error('Failed to save master add-on services:', e);
-    }
-  }, [masterAddonServices]);
+  useSyncedCollection(
+    'masterAddonServices',
+    STORAGE_KEY_MASTER_ADDON_SERVICES,
+    masterAddonServices,
+    setMasterAddonServices,
+    deduplicateMasterAddonServices
+  );
 
   // Master Visa Types
   const deduplicateMasterVisaTypes = (list: MasterVisaType[]): MasterVisaType[] => {
@@ -1952,28 +2180,33 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       destination: cleanDest,
       id: `visa-${Date.now().toString(36)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterVisaTypes((prev) => deduplicateMasterVisaTypes([newItem, ...prev]));
     return newItem;
   };
 
   const deleteVisaType = (id: string) => {
+    recordLocalTombstone('masterVisaTypes', id);
     setMasterVisaTypes((prev) => prev.filter((v) => v.id !== id));
   };
 
   const updateVisaType = (id: string, updates: Partial<MasterVisaType>) => {
+    const nowIso = new Date().toISOString();
     setMasterVisaTypes((prev) =>
-      deduplicateMasterVisaTypes(prev.map((v) => (v.id === id ? { ...v, ...updates } : v)))
+      deduplicateMasterVisaTypes(
+        prev.map((v) => (v.id === id ? { ...v, ...updates, updatedAt: nowIso } : v))
+      )
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_VISA_TYPES, JSON.stringify(masterVisaTypes));
-    } catch (e) {
-      console.error('Failed to save master visa types:', e);
-    }
-  }, [masterVisaTypes]);
+  useSyncedCollection(
+    'masterVisaTypes',
+    STORAGE_KEY_MASTER_VISA_TYPES,
+    masterVisaTypes,
+    setMasterVisaTypes,
+    deduplicateMasterVisaTypes
+  );
 
   // Master Testimonials
   const [masterTestimonials, setMasterTestimonials] = useState<MasterTestimonial[]>(() => {
@@ -1994,26 +2227,30 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ...data,
       id: `test-${Date.now().toString(36)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setMasterTestimonials((prev) => [newItem, ...prev]);
     return newItem;
   };
 
   const deleteTestimonial = (id: string) => {
+    recordLocalTombstone('masterTestimonials', id);
     setMasterTestimonials((prev) => prev.filter((t) => t.id !== id));
   };
 
   const updateTestimonial = (id: string, updates: Partial<MasterTestimonial>) => {
-    setMasterTestimonials((prev) => prev.map((t) => (t.id === id ? { ...t, ...updates } : t)));
+    const nowIso = new Date().toISOString();
+    setMasterTestimonials((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, ...updates, updatedAt: nowIso } : t))
+    );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_MASTER_TESTIMONIALS, JSON.stringify(masterTestimonials));
-    } catch (e) {
-      console.error('Failed to save master testimonials:', e);
-    }
-  }, [masterTestimonials]);
+  useSyncedCollection(
+    'masterTestimonials',
+    STORAGE_KEY_MASTER_TESTIMONIALS,
+    masterTestimonials,
+    setMasterTestimonials
+  );
 
   // Guest Reviews (PDF Brochure Page, persisted under skyra_guest_reviews)
   const [guestReviews, setGuestReviews] = useState<GuestReview[]>(() => {
@@ -2063,18 +2300,23 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         month: 'short',
         year: 'numeric',
       }),
+      updatedAt: new Date().toISOString(),
     };
     setGuestReviews((prev) => deduplicateGuestReviews([...prev, newReview]));
     return newReview;
   };
 
   const updateGuestReview = (id: string, updates: Partial<GuestReview>) => {
+    const nowIso = new Date().toISOString();
     setGuestReviews((prev) =>
-      deduplicateGuestReviews(prev.map((r) => (r.id === id ? { ...r, ...updates } : r)))
+      deduplicateGuestReviews(
+        prev.map((r) => (r.id === id ? { ...r, ...updates, updatedAt: nowIso } : r))
+      )
     );
   };
 
   const deleteGuestReview = (id: string) => {
+    recordLocalTombstone('guestReviews', id);
     setGuestReviews((prev) =>
       prev
         .filter((r) => r.id !== id)
@@ -2083,12 +2325,16 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const toggleGuestReviewInPdf = (id: string) => {
+    const nowIso = new Date().toISOString();
     setGuestReviews((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, showInPdf: !r.showInPdf } : r))
+      prev.map((r) =>
+        r.id === id ? { ...r, showInPdf: !r.showInPdf, updatedAt: nowIso } : r
+      )
     );
   };
 
   const moveGuestReview = (id: string, direction: 'up' | 'down') => {
+    const nowIso = new Date().toISOString();
     setGuestReviews((prev) => {
       const ordered = prev
         .slice()
@@ -2101,7 +2347,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const temp = copy[idx];
       copy[idx] = copy[swapIdx];
       copy[swapIdx] = temp;
-      return copy.map((r, i) => ({ ...r, sortOrder: i + 1 }));
+      return copy.map((r, i) => ({ ...r, sortOrder: i + 1, updatedAt: nowIso }));
     });
   };
 
@@ -2109,13 +2355,13 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setGuestReviews(DEFAULT_SKYRA_GUEST_REVIEWS);
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_GUEST_REVIEWS, JSON.stringify(guestReviews));
-    } catch (e) {
-      console.error('Failed to save guest reviews:', e);
-    }
-  }, [guestReviews]);
+  useSyncedCollection(
+    'guestReviews',
+    STORAGE_KEY_GUEST_REVIEWS,
+    guestReviews,
+    setGuestReviews,
+    deduplicateGuestReviews
+  );
 
   // Master PDF Cover Photos (Guaranteed 48-Destination Backfill + Primary Sync)
   const loadDeletedSeedCoverIds = (): string[] => {
@@ -2165,6 +2411,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const syncMasterDestinationCoverUrl = (destinationName: string, coverUrl?: string) => {
     const cleanUrl = String(coverUrl || '').trim();
     if (!cleanUrl || !destinationName.trim()) return;
+    const nowIso = new Date().toISOString();
     setMasterDestinations((prev) => {
       const matched = findMasterDestinationMatch(destinationName, prev);
       if (
@@ -2175,7 +2422,9 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         return prev;
       }
       return prev.map((d) =>
-        d.id === matched.id ? { ...d, imageUrl: cleanUrl, coverImageUrl: cleanUrl } : d
+        d.id === matched.id
+          ? { ...d, imageUrl: cleanUrl, coverImageUrl: cleanUrl, updatedAt: nowIso }
+          : d
       );
     });
   };
@@ -2185,6 +2434,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const canonDest = canonicalDestinationKey(cleanDest);
     const cleanUrl = String(coverUrl || '').trim();
     if (!canonDest || !cleanUrl) return;
+    const nowIso = new Date().toISOString();
     setPdfCoverPhotos((prev) => {
       const existingIdx = prev.findIndex(
         (p) =>
@@ -2193,12 +2443,14 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       const cleared = prev.map((p) =>
         canonicalDestinationKey(p.destination) === canonDest
-          ? { ...p, isDefaultCover: false, isPrimary: false }
+          ? { ...p, isDefaultCover: false, isPrimary: false, updatedAt: nowIso }
           : p
       );
       if (existingIdx !== -1) {
         return cleared.map((p, idx) =>
-          idx === existingIdx ? { ...p, isDefaultCover: true, isPrimary: true } : p
+          idx === existingIdx
+            ? { ...p, isDefaultCover: true, isPrimary: true, updatedAt: nowIso }
+            : p
         );
       }
       const newEntry: PdfCoverPhoto = {
@@ -2213,6 +2465,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           month: 'short',
           year: 'numeric',
         }),
+        updatedAt: nowIso,
       };
       return [newEntry, ...cleared];
     });
@@ -2252,6 +2505,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         month: 'short',
         year: 'numeric',
       }),
+      updatedAt: new Date().toISOString(),
     };
     setPdfCoverPhotos((prev) => {
       const base = isPrim
@@ -2272,8 +2526,10 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updatePdfCoverPhoto = (id: string, updates: Partial<PdfCoverPhoto>) => {
     let targetAfter: PdfCoverPhoto | undefined;
     const promoting = updates.isDefaultCover === true || updates.isPrimary === true;
+    const nowIso = new Date().toISOString();
     const normalizedUpdates: Partial<PdfCoverPhoto> = {
       ...updates,
+      updatedAt: nowIso,
       ...(updates.isDefaultCover !== undefined || updates.isPrimary !== undefined
         ? {
             isDefaultCover: Boolean(updates.isDefaultCover ?? updates.isPrimary),
@@ -2292,7 +2548,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           return targetAfter;
         }
         if (promoting && canonicalDestinationKey(p.destination) === nextDestCanon) {
-          return { ...p, isDefaultCover: false, isPrimary: false };
+          return { ...p, isDefaultCover: false, isPrimary: false, updatedAt: nowIso };
         }
         return p;
       });
@@ -2308,12 +2564,14 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deletePdfCoverPhoto = (id: string) => {
+    recordLocalTombstone('pdfCoverPhotos', id);
     if (String(id).startsWith('pcp-crm-')) {
       const existing = loadDeletedSeedCoverIds();
       if (!existing.includes(id)) {
         saveDeletedSeedCoverIds([...existing, id]);
       }
     }
+    const nowIso = new Date().toISOString();
     setPdfCoverPhotos((prev) => {
       const target = prev.find((p) => p.id === id);
       const remaining = prev.filter((p) => p.id !== id);
@@ -2327,6 +2585,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ...remaining[fallbackIdx],
             isDefaultCover: true,
             isPrimary: true,
+            updatedAt: nowIso,
           };
           syncMasterDestinationCoverUrl(promoted.destination, promoted.imageDataUrl);
           return remaining.map((p, idx) => (idx === fallbackIdx ? promoted : p));
@@ -2340,6 +2599,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const target = pdfCoverPhotos.find((p) => p.id === id);
     if (!target) return;
     const destCanon = canonicalDestinationKey(target.destination);
+    const nowIso = new Date().toISOString();
     setPdfCoverPhotos((prev) =>
       prev.map((p) =>
         canonicalDestinationKey(p.destination) === destCanon
@@ -2347,6 +2607,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ...p,
               isDefaultCover: p.id === id,
               isPrimary: p.id === id,
+              updatedAt: nowIso,
             }
           : p
       )
@@ -2365,10 +2626,11 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (existingDeleted.includes(seedMatch.id)) {
       saveDeletedSeedCoverIds(existingDeleted.filter((dId) => dId !== seedMatch.id));
     }
+    const nowIso = new Date().toISOString();
     setPdfCoverPhotos((prev) => {
       const cleared = prev.map((p) =>
         canonicalDestinationKey(p.destination) === destCanon
-          ? { ...p, isDefaultCover: false, isPrimary: false }
+          ? { ...p, isDefaultCover: false, isPrimary: false, updatedAt: nowIso }
           : p
       );
       const existingIdx = cleared.findIndex(
@@ -2385,11 +2647,12 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                 imageDataUrl: seedMatch.imageDataUrl,
                 isDefaultCover: true,
                 isPrimary: true,
+                updatedAt: nowIso,
               }
             : p
         );
       }
-      return [seedMatch, ...cleared];
+      return [{ ...seedMatch, updatedAt: nowIso }, ...cleared];
     });
     syncMasterDestinationCoverUrl(seedMatch.destination, seedMatch.imageDataUrl);
     return true;
@@ -2421,16 +2684,12 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return primary || matches[0];
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY_PDF_COVER_PHOTOS,
-        JSON.stringify(pdfCoverPhotos)
-      );
-    } catch (e) {
-      console.error('Failed to save PDF cover photos:', e);
-    }
-  }, [pdfCoverPhotos]);
+  useSyncedCollection(
+    'pdfCoverPhotos',
+    STORAGE_KEY_PDF_COVER_PHOTOS,
+    pdfCoverPhotos,
+    setPdfCoverPhotos
+  );
 
   // Company Profile
   const [companyProfile, setCompanyProfile] = useState<CompanyProfile>(() => {
@@ -2509,16 +2768,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
 
   const updateCompanyProfile = (updates: Partial<CompanyProfile>) => {
-    setCompanyProfile((prev) => ({ ...prev, ...updates }));
+    setCompanyProfile((prev) => ({
+      ...prev,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    }));
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_COMPANY_PROFILE, JSON.stringify(companyProfile));
-    } catch (e) {
-      console.error('Failed to save company profile:', e);
-    }
-  }, [companyProfile]);
+  useSyncedSingleton(
+    'companyProfile',
+    STORAGE_KEY_COMPANY_PROFILE,
+    companyProfile,
+    setCompanyProfile
+  );
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -2570,13 +2832,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return defaultMockBookings;
   });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(bookings));
-    } catch (e) {
-      console.error('Failed to save bookings to localStorage:', e);
-    }
-  }, [bookings]);
+  useSyncedCollection('bookings', STORAGE_KEY_BOOKINGS, bookings, setBookings);
 
   const addBooking = (
     data: Omit<Booking, 'id' | 'bookingCode' | 'createdAt'>
@@ -2662,33 +2918,40 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateBooking = (id: string, updates: Partial<Booking>) => {
+    const nowIso = new Date().toISOString();
     setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, ...updates } : b))
+      prev.map((b) => (b.id === id ? { ...b, ...updates, updatedAt: nowIso } : b))
     );
   };
 
   const deleteBooking = (id: string) => {
+    recordLocalTombstone('bookings', id);
     setBookings((prev) => prev.filter((b) => b.id !== id));
   };
 
   const addBookingReminder = (reminder: Omit<BookingReminder, 'id'>): BookingReminder => {
+    const nowIso = new Date().toISOString();
     const newReminder: BookingReminder = {
       ...reminder,
       id: `rem-${Date.now().toString(36)}`,
+      createdAt: reminder.createdAt || nowIso,
+      updatedAt: nowIso,
     };
     setBookingReminders((prev) => [newReminder, ...prev]);
     return newReminder;
   };
 
   const updateBookingReminderStatus = (id: string, status: BookingReminder['status']) => {
+    const nowIso = new Date().toISOString();
     setBookingReminders((prev) =>
       prev.map((r) =>
         r.id === id
           ? {
               ...r,
               status,
-              ...(status === 'sent' ? { sentAt: new Date().toISOString() } : {}),
-              ...(status === 'completed' ? { completedAt: new Date().toISOString() } : {}),
+              updatedAt: nowIso,
+              ...(status === 'sent' ? { sentAt: nowIso } : {}),
+              ...(status === 'completed' ? { completedAt: nowIso } : {}),
             }
           : r
       )
@@ -2696,12 +2959,14 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateBookingReminder = (id: string, updates: Partial<BookingReminder>) => {
+    const nowIso = new Date().toISOString();
     setBookingReminders((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, ...updates } : r))
+      prev.map((r) => (r.id === id ? { ...r, ...updates, updatedAt: nowIso } : r))
     );
   };
 
   const deleteBookingReminder = (id: string) => {
+    recordLocalTombstone('bookingReminders', id);
     setBookingReminders((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -2713,6 +2978,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `tmpl-${Date.now().toString(36)}`,
       usageCount: 0,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      updatedAt: new Date().toISOString(),
     };
     setQuotationTemplates((prev) => [newTemplate, ...prev]);
     return newTemplate;
@@ -2741,68 +3007,62 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateQuotationTemplate = (id: string, updates: Partial<QuotationTemplate>) => {
+    const nowIso = new Date().toISOString();
     setQuotationTemplates((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, ...updates } : t))
+      prev.map((t) => (t.id === id ? { ...t, ...updates, updatedAt: nowIso } : t))
     );
   };
 
   const deleteQuotationTemplate = (id: string) => {
+    recordLocalTombstone('quotationTemplates', id);
     setQuotationTemplates((prev) => prev.filter((t) => t.id !== id));
   };
 
   const toggleTemplateStatus = (id: string) => {
+    const nowIso = new Date().toISOString();
     setQuotationTemplates((prev) =>
       prev.map((t) =>
-        t.id === id ? { ...t, status: t.status === 'Active' ? 'Inactive' : 'Active' } : t
+        t.id === id
+          ? {
+              ...t,
+              status: t.status === 'Active' ? 'Inactive' : 'Active',
+              updatedAt: nowIso,
+            }
+          : t
       )
     );
   };
 
   const incrementTemplateUsage = (id: string) => {
+    const nowIso = new Date().toISOString();
     setQuotationTemplates((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, usageCount: (t.usageCount || 0) + 1 } : t))
+      prev.map((t) =>
+        t.id === id
+          ? { ...t, usageCount: (t.usageCount || 0) + 1, updatedAt: nowIso }
+          : t
+      )
     );
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_TEMPLATES, JSON.stringify(quotationTemplates));
-    } catch (e) {
-      console.error('Failed to save quotation templates to localStorage:', e);
-    }
-  }, [quotationTemplates]);
+  useSyncedCollection(
+    'quotationTemplates',
+    STORAGE_KEY_TEMPLATES,
+    quotationTemplates,
+    setQuotationTemplates
+  );
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_REMINDERS, JSON.stringify(bookingReminders));
-    } catch (e) {
-      console.error('Failed to save reminders to localStorage:', e);
-    }
-  }, [bookingReminders]);
+  useSyncedCollection(
+    'bookingReminders',
+    STORAGE_KEY_REMINDERS,
+    bookingReminders,
+    setBookingReminders
+  );
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_QUOTATIONS, JSON.stringify(quotations));
-    } catch (e) {
-      console.error('Failed to save quotations to localStorage:', e);
-    }
-  }, [quotations]);
+  useSyncedCollection('quotations', STORAGE_KEY_QUOTATIONS, quotations, setQuotations);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_CLIENTS, JSON.stringify(clients));
-    } catch (e) {
-      console.error('Failed to save clients to localStorage:', e);
-    }
-  }, [clients]);
+  useSyncedCollection('clients', STORAGE_KEY_CLIENTS, clients, setClients);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_LEADS, JSON.stringify(leads));
-    } catch (e) {
-      console.error('Failed to save leads to localStorage:', e);
-    }
-  }, [leads]);
+  useSyncedCollection('leads', STORAGE_KEY_LEADS, leads, setLeads);
 
   const getQuotationById = (id: string): Quotation | undefined => {
     return quotations.find((q) => q.id === id || q.quotationNumber.toLowerCase() === id.toLowerCase());
@@ -2830,6 +3090,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const grandTotal = data.pricing?.totalAmount;
 
     if (targetLeadId || clientName) {
+      const nowIso = new Date().toISOString();
       setLeads((prev) =>
         prev.map((l) => {
           if (
@@ -2843,6 +3104,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               quotationStatus: 'sent',
               stage: 'Proposal Sent',
               weblink: `https://quotation.travelcrm.in/view/${newQuotation.id}`,
+              updatedAt: nowIso,
             };
           }
           return l;
@@ -2879,6 +3141,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     // Live Cross-Module Sync: update linked lead on quotation update
     if (targetLeadId || clientName) {
+      const nowIso = new Date().toISOString();
       setLeads((prev) =>
         prev.map((l) => {
           if (
@@ -2890,6 +3153,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ...(grandTotal ? { budget: grandTotal } : {}),
               stage: 'Proposal Sent',
               weblink: `https://quotation.travelcrm.in/view/${id}`,
+              updatedAt: nowIso,
             };
           }
           return l;
@@ -2899,6 +3163,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteQuotation = (id: string) => {
+    recordLocalTombstone('quotations', id);
     setQuotations((prev) => prev.filter((q) => q.id !== id));
   };
 
@@ -2928,10 +3193,12 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const addClient = (data: Omit<Client, 'id' | 'createdAt'>): Client => {
+    const nowIso = new Date().toISOString();
     const newClient: Client = {
       ...data,
       id: `cli-${Date.now().toString(36)}`,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
     setClients((prev) => [newClient, ...prev]);
     return newClient;
@@ -2966,13 +3233,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setLeadLogs([]);
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_LEAD_LOGS, JSON.stringify(leadLogs));
-    } catch (e) {
-      console.error('Failed to save lead logs:', e);
-    }
-  }, [leadLogs]);
+  useSyncedCollection('leadLogs', STORAGE_KEY_LEAD_LOGS, leadLogs, setLeadLogs);
 
   const addLead = (data: Omit<Lead, 'id' | 'leadId' | 'createdAt'>): Lead => {
     const nextNum = leads.length + 1;
@@ -2982,6 +3243,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `ld-${Date.now().toString(36)}`,
       leadId: `TCR${String(nextNum).padStart(7, '0')}`,
       createdAt: now,
+      updatedAt: now,
     };
     setLeads((prev) => [newLead, ...prev]);
 
@@ -2998,6 +3260,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateLead = (id: string, updates: Partial<Lead>) => {
+    const nowIso = new Date().toISOString();
     setLeads((prev) => {
       const existing = prev.find((l) => l.id === id);
       if (existing) {
@@ -3017,11 +3280,12 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           createdBy: existing.assignee || 'Venkay',
         });
       }
-      return prev.map((l) => (l.id === id ? { ...l, ...updates } : l));
+      return prev.map((l) => (l.id === id ? { ...l, ...updates, updatedAt: nowIso } : l));
     });
   };
 
   const deleteLead = (id: string) => {
+    recordLocalTombstone('leads', id);
     setLeads((prev) => prev.filter((l) => l.id !== id));
   };
 
@@ -3041,13 +3305,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return initialStaffUsers;
   });
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_STAFF_USERS, JSON.stringify(staffUsers));
-    } catch (e) {
-      console.error('Failed to save staff users:', e);
-    }
-  }, [staffUsers]);
+  useSyncedCollection('staffUsers', STORAGE_KEY_STAFF_USERS, staffUsers, setStaffUsers);
 
   // Permission Templates State
   const [permissionTemplates, setPermissionTemplates] = useState<PermissionTemplate[]>(() => {
@@ -3065,13 +3323,24 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return initialPermissionTemplates;
   });
 
+  useSyncedCollection(
+    'permissionTemplates',
+    STORAGE_KEY_PERMISSION_TEMPLATES,
+    permissionTemplates,
+    setPermissionTemplates
+  );
+
+  const [syncStatus, setSyncStatus] = useState<CrmSyncState>(() => crmCloudSync.getState());
+
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_PERMISSION_TEMPLATES, JSON.stringify(permissionTemplates));
-    } catch (e) {
-      console.error('Failed to save permission templates:', e);
-    }
-  }, [permissionTemplates]);
+    const unsubscribe = crmCloudSync.subscribeState(setSyncStatus);
+    crmCloudSync.start(SYNC_STORAGE_KEY_MAP);
+    return unsubscribe;
+  }, []);
+
+  const triggerManualSync = async () => {
+    await crmCloudSync.triggerManualSync();
+  };
 
   const addStaffUser = (
     user: Omit<CompanyStaffUser, 'id' | 'idNumber' | 'createdAt' | 'lastLogin' | 'pagesGranted'> &
@@ -3093,6 +3362,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         month: 'short',
         year: 'numeric',
       }),
+      updatedAt: new Date().toISOString(),
       pagesGranted: user.pagesGranted || 74,
       permissionTemplate: user.permissionTemplate || 'Basic access only',
     };
@@ -3100,13 +3370,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateStaffUser = (id: string, updates: Partial<CompanyStaffUser>) => {
-    setStaffUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...updates } : u)));
+    const nowIso = new Date().toISOString();
+    setStaffUsers((prev) =>
+      prev.map((u) => (u.id === id ? { ...u, ...updates, updatedAt: nowIso } : u))
+    );
   };
 
   const toggleStaffStatus = (id: string) => {
+    const nowIso = new Date().toISOString();
     setStaffUsers((prev) =>
       prev.map((u) =>
-        u.id === id ? { ...u, status: u.status === 'Active' ? 'Inactive' : 'Active' } : u
+        u.id === id
+          ? { ...u, status: u.status === 'Active' ? 'Inactive' : 'Active', updatedAt: nowIso }
+          : u
       )
     );
   };
@@ -3116,12 +3392,18 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateUserPagesGranted = (id: string, pages: number) => {
-    setStaffUsers((prev) => prev.map((u) => (u.id === id ? { ...u, pagesGranted: pages } : u)));
+    const nowIso = new Date().toISOString();
+    setStaffUsers((prev) =>
+      prev.map((u) => (u.id === id ? { ...u, pagesGranted: pages, updatedAt: nowIso } : u))
+    );
   };
 
   const bulkUpdateUserPermissions = (userIds: string[], pages: number) => {
+    const nowIso = new Date().toISOString();
     setStaffUsers((prev) =>
-      prev.map((u) => (userIds.includes(u.id) ? { ...u, pagesGranted: pages } : u))
+      prev.map((u) =>
+        userIds.includes(u.id) ? { ...u, pagesGranted: pages, updatedAt: nowIso } : u
+      )
     );
   };
 
@@ -3170,6 +3452,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deletePermissionTemplate = (id: string) => {
+    recordLocalTombstone('permissionTemplates', id);
     setPermissionTemplates((prev) => prev.filter((t) => t.id !== id));
   };
 
@@ -3380,6 +3663,9 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addPermissionTemplate,
         updatePermissionTemplate,
         deletePermissionTemplate,
+        syncStatus,
+        isCloudSyncConfigured: syncStatus.isCloudConfigured,
+        triggerManualSync,
       }}
     >
       {children}
