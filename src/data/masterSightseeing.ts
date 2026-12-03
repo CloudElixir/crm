@@ -7987,23 +7987,31 @@ export function mergeWithInitialMasterSightseeing(
         pdfCoverPhotos
       );
       const userUploaded = isUserUploadedSightseeingImage(item.imageUrl);
+      const isSeededItem =
+        AUTHORITATIVE_SIGHTSEEING_BY_ID.has(idStr) || Boolean(authMatch);
+      const hasValidExistingImg =
+        Boolean(resolveCrmImageUrl(item.imageUrl)) &&
+        !hasKnownMismatch &&
+        !isLegacyOrLowResSightseeingImage(item.imageUrl);
       const isUpgradeNeeded =
         !userUploaded &&
-        (forceSync ||
-          hasKnownMismatch ||
+        (hasKnownMismatch ||
           isLegacyOrLowResSightseeingImage(item.imageUrl) ||
+          (forceSync && isSeededItem) ||
           Boolean(authMatch?.imageUrl));
       const upgradedImg = userUploaded
         ? String(item.imageUrl).trim()
-        : isUpgradeNeeded
-          ? authMatch?.imageUrl ||
-            getSightseeingPhoto(
-              item.title,
-              item.city || '',
-              item.destination || authMatch?.destination || '',
-              syncedDestImg
-            )
-          : preferCrmImageOrCustom(item.imageUrl, authMatch?.imageUrl);
+        : !isSeededItem && hasValidExistingImg
+          ? resolveCrmImageUrl(item.imageUrl)!
+          : isUpgradeNeeded
+            ? authMatch?.imageUrl ||
+              getSightseeingPhoto(
+                item.title,
+                item.city || '',
+                item.destination || authMatch?.destination || '',
+                syncedDestImg
+              )
+            : preferCrmImageOrCustom(item.imageUrl, authMatch?.imageUrl);
       return {
         ...item,
         imageUrl: upgradedImg,
