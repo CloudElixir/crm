@@ -4,8 +4,9 @@ import { ChevronDown, MapPin, Plane, Plus, X } from 'lucide-react';
 import { useQuotation } from '@/context/QuotationContext';
 import { MasterCity } from '@/types/quotation';
 import {
+  filterCitiesStrictlyByDestination,
   findMasterDestinationMatch,
-  resolveDestinationLinkedCities,
+  resolveCountryFilterForDestination,
 } from '@/data/masterDestinations';
 
 export interface CitySelectComboboxProps {
@@ -159,73 +160,65 @@ export const CitySelectCombobox: React.FC<CitySelectComboboxProps> = ({
 
   const effectiveQuery = isDirtyTyping ? searchTerm : stripTrailingAirportCode(searchTerm);
 
-  const filteredCities = useMemo(() => {
+  const matchedDest = useMemo(
+    () =>
+      destination
+        ? findMasterDestinationMatch(destination, masterDestinations)
+        : undefined,
+    [destination, masterDestinations]
+  );
+
+  const scopedPool = useMemo(() => {
+    const destNorm = normalizeText(destination || '');
     const countryNorm = normalizeText(country || '');
-    const pool =
-      countryNorm && countryNorm !== 'all' && countryNorm !== 'all countries'
-        ? masterCities.filter((c) => normalizeText(c.country) === countryNorm)
-        : masterCities;
+    const hasDest = Boolean(destNorm) && destNorm !== 'all' && destNorm !== 'all destinations';
+    const hasCountry = Boolean(countryNorm) && countryNorm !== 'all' && countryNorm !== 'all countries';
+    return filterCitiesStrictlyByDestination(
+      masterCities,
+      hasDest ? destination : undefined,
+      masterDestinations,
+      hasCountry ? country : undefined
+    );
+  }, [masterCities, masterDestinations, destination, country]);
 
-    const matchedDest = destination
-      ? findMasterDestinationMatch(destination, masterDestinations)
-      : undefined;
-    const priorityCities =
-      destination && !(countryNorm && countryNorm !== 'all')
-        ? resolveDestinationLinkedCities(
-            destination,
-            matchedDest?.country || '',
-            pool
-          )
-        : [];
-    const priorityIds = new Set(priorityCities.map((c) => c.id));
-    const orderedPool =
-      priorityCities.length > 0
-        ? [...priorityCities, ...pool.filter((c) => !priorityIds.has(c.id))]
-        : pool;
-
+  const filteredCities = useMemo(() => {
     const q = normalizeText(stripTrailingAirportCode(effectiveQuery));
     if (!q) {
-      return orderedPool;
+      return scopedPool;
     }
 
-    const priorityMatches: MasterCity[] = [];
     const prefixMatches: MasterCity[] = [];
     const substringMatches: MasterCity[] = [];
 
-    for (const c of orderedPool) {
+    for (const c of scopedPool) {
       const nameNorm = normalizeText(c.name);
       const codeNorm = (c.airportCode || '').toLowerCase();
       const countryStrNorm = normalizeText(c.country || '');
-      const isPriority = priorityIds.has(c.id);
+      const destStrNorm = normalizeText(c.destinationName || '');
 
       const matches =
-        nameNorm.includes(q) || codeNorm.includes(q) || countryStrNorm.includes(q);
+        nameNorm.includes(q) ||
+        codeNorm.includes(q) ||
+        countryStrNorm.includes(q) ||
+        destStrNorm.includes(q);
       if (!matches) continue;
 
-      if (isPriority && (nameNorm.startsWith(q) || codeNorm.startsWith(q))) {
-        priorityMatches.push(c);
-      } else if (nameNorm.startsWith(q) || codeNorm === q || codeNorm.startsWith(q)) {
+      if (nameNorm.startsWith(q) || codeNorm === q || codeNorm.startsWith(q)) {
         prefixMatches.push(c);
       } else {
         substringMatches.push(c);
       }
     }
 
-    return [...priorityMatches, ...prefixMatches, ...substringMatches];
-  }, [masterCities, masterDestinations, country, destination, effectiveQuery]);
+    return [...prefixMatches, ...substringMatches];
+  }, [scopedPool, effectiveQuery]);
 
   const cleanDraftCity = stripTrailingAirportCode(searchTerm).trim();
   const hasExactMatch = useMemo(() => {
     if (!cleanDraftCity) return true;
     const target = normalizeText(cleanDraftCity);
-    const countryNorm = normalizeText(country || '');
-    return masterCities.some((c) => {
-      if (countryNorm && countryNorm !== 'all' && normalizeText(c.country) !== countryNorm) {
-        return false;
-      }
-      return normalizeText(c.name) === target;
-    });
-  }, [cleanDraftCity, masterCities, country]);
+    return scopedPool.some((c) => normalizeText(c.name) === target);
+  }, [cleanDraftCity, scopedPool]);
 
   const showQuickAdd =
     !disableQuickAdd && isDirtyTyping && cleanDraftCity.length >= 2 && !hasExactMatch;
@@ -253,15 +246,20 @@ export const CitySelectCombobox: React.FC<CitySelectComboboxProps> = ({
     onSelectCity?.(city);
   };
 
+  const resolvedQuickAddCountry =
+    (country && country !== 'All' && country !== 'All countries' ? country : '') ||
+    matchedDest?.country ||
+    (destination ? resolveCountryFilterForDestination(destination, masterDestinations) : undefined) ||
+    defaultAddCountry ||
+    'India';
+
   const handleQuickAdd = () => {
     if (!cleanDraftCity) return;
-    const resolvedCountry =
-      (country && country !== 'All' && country !== 'All countries' ? country : '') ||
-      defaultAddCountry ||
-      'India';
     const created = addCity({
       name: cleanDraftCity,
-      country: resolvedCountry,
+      country: resolvedQuickAddCountry,
+      destinationId: matchedDest?.id,
+      destinationName: matchedDest?.name || destination?.trim() || undefined,
       airportCode: '',
     });
     handleSelect(created);
@@ -358,7 +356,11 @@ export const CitySelectCombobox: React.FC<CitySelectComboboxProps> = ({
             >
               {filteredCities.length === 0 && !showQuickAdd ? (
                 <div className="px-3 py-3 text-[12px] text-[#64748B] dark:text-[#8E98B8] text-center">
-                  No matching cities found
+                  {destination && normalizeText(destination) !== 'all' && normalizeText(destination) !== 'all destinations'
+                    ? disableQuickAdd
+                      ? `No cities mapped to ${destination} yet`
+                      : `No matching cities in ${destination}. Type a name to add one.`
+                    : 'No matching cities found'}
                 </div>
               ) : (
                 filteredCities.map((city, idx) => {
@@ -423,11 +425,9 @@ export const CitySelectCombobox: React.FC<CitySelectComboboxProps> = ({
                   <Plus className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
                     Add &ldquo;{cleanDraftCity}&rdquo; (
-                    {(country && country !== 'All' && country !== 'All countries'
-                      ? country
-                      : '') ||
-                      defaultAddCountry ||
-                      'India'}
+                    {destination && normalizeText(destination) !== 'all' && normalizeText(destination) !== 'all destinations'
+                      ? matchedDest?.name || destination
+                      : resolvedQuickAddCountry}
                     )
                   </span>
                 </button>

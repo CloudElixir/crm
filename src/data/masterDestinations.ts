@@ -23,6 +23,7 @@ export interface MasterDestinationRecord {
   destinationName: string;
   isInternational: boolean;
   imageUrl?: string | null;
+  coverImageUrl?: string | null;
   cityCount: number;
   cities?: string[];
   createdAt: string;
@@ -107,26 +108,27 @@ export const DESTINATION_REGIONAL_CITIES: Record<string, string[]> = {
   'andaman island': ['Port Blair', 'Havelock Island', 'Neil Island', 'Andaman'],
   andaman: ['Port Blair', 'Havelock Island', 'Neil Island', 'Andaman'],
   assam: ['Guwahati', 'Kaziranga', 'Majuli', 'Jorhat', 'Dibrugarh'],
-  bali: ['Bali', 'Ubud', 'Kuta', 'Nusa Penida', 'Gili Trawangan', 'Gili Air', 'Gili Meno'],
+  bali: ['Bali', 'Ubud', 'Kuta', 'Seminyak', 'Nusa Penida', 'Gili Island', 'Gili Trawangan', 'Gili Air', 'Gili Meno'],
+  china: ['Beijing', 'Chengdu', 'Chongqing', 'Guilin', 'Jiuzhaigou', 'Shanghai', "Xi'an", 'Zhangjiajie'],
   dubai: ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ras Al Khaimah'],
   goa: ['Goa', 'Panaji', 'Calangute', 'Baga', 'Anjuna'],
   gujarat: ['Ahmedabad', 'Dwarka', 'Somnath', 'Gir', 'Rann of Kutch', 'Statue of Unity', 'Vadodara', 'Bhuj'],
   himachal: ['Shimla', 'Manali', 'Dharamshala', 'Dalhousie', 'Kullu', 'Spiti'],
   'hong kong': ['Hong Kong', 'Macau'],
-  indonesia: ['Bali', 'Jakarta', 'Ubud', 'Kuta', 'Nusa Penida'],
+  indonesia: ['Bali', 'Jakarta', 'Seminyak', 'Ubud', 'Kuta', 'Nusa Penida', 'Gili Island', 'Gili Trawangan', 'Gili Air', 'Gili Meno', 'Bandung', 'Surabaya', 'Yogyakarta', 'Medan', 'Makassar'],
   karnataka: ['Bengaluru', 'Mysuru', 'Coorg', 'Chikmagalur', 'Hampi', 'Gokarna', 'Mangalore', 'Udupi', 'Badami', 'Belur', 'Dandeli'],
   kashmir: ['Srinagar', 'Gulmarg', 'Pahalgam', 'Sonamarg', 'Leh'],
   kerala: ['Kochi', 'Munnar', 'Alleppey', 'Thekkady', 'Wayanad', 'Kumarakom', 'Thiruvananthapuram'],
   maharashtra: ['Mumbai', 'Lonavala', 'Mahabaleshwar', 'Pune', 'Aurangabad'],
   meghalaya: ['Shillong', 'Cherrapunji', 'Dawki', 'Mawlynnong'],
   'new delhi': ['New Delhi'],
-  'north east': ['Gangtok', 'Lachung', 'Pelling', 'Shillong', 'Guwahati', 'Kaziranga', 'Tawang'],
+  'north east': ['Gangtok', 'Darjeeling', 'Kalimpong', 'Lachung', 'Pelling', 'Shillong', 'Guwahati', 'Kaziranga', 'Tawang'],
   odisha: ['Bhubaneswar', 'Puri', 'Konark', 'Chilika'],
   ooty: ['Ooty'],
   rajasthan: ['Jaipur', 'Udaipur', 'Jodhpur', 'Jaisalmer', 'Bikaner', 'Pushkar', 'Mount Abu', 'Ranthambore'],
   'tamil nadu': ['Chennai', 'Madurai', 'Coimbatore', 'Ooty', 'Kodaikanal', 'Kanyakumari', 'Mahabalipuram', 'Rameswaram'],
   uae: ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ras Al Khaimah'],
-  'uttar pradesh': ['Agra', 'Varanasi', 'Lucknow', 'Ayodhya', 'Mathura'],
+  'uttar pradesh': ['Agra', 'Varanasi', 'Lucknow', 'Ayodhya', 'Mathura', 'Prayagraj'],
   uttarakhand: ['Nainital', 'Mussoorie', 'Dehradun', 'Rishikesh', 'Haridwar', 'Jim Corbett', 'Auli'],
 };
 
@@ -198,10 +200,13 @@ function deduplicateDestinationRecords(
     if (byId.has(idKey) || byName.has(nameKey)) continue;
     byId.add(idKey);
     byName.add(nameKey);
+    const resolvedCover =
+      item.coverImageUrl || item.imageUrl || DESTINATION_COVER_IMAGES[nameKey] || null;
     unique.push({
       ...item,
       destinationName: cleanName,
-      imageUrl: item.imageUrl || DESTINATION_COVER_IMAGES[nameKey] || null,
+      imageUrl: resolvedCover,
+      coverImageUrl: resolvedCover,
     });
   }
 
@@ -219,6 +224,40 @@ const AUTHORITATIVE_DEST_BY_ID = new Map(
   INITIAL_MASTER_DESTINATIONS.map((r) => [`dest-${r.id}`, r])
 );
 
+function escapeRegExp(val: string): string {
+  return val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripCityDiacritics(value: string): string {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function stripCityAirportSuffix(value: string): string {
+  return String(value || '').replace(/\s*\([A-Za-z]{2,5}\)\s*$/, '').trim();
+}
+
+function matchesBoundedCityKeyword(cityName: string, keyword: string): boolean {
+  const cNorm = stripCityDiacritics(stripCityAirportSuffix(cityName));
+  const kNorm = stripCityDiacritics(keyword);
+  if (!cNorm || !kNorm) return false;
+  if (cNorm === kNorm) return true;
+  const re = new RegExp(`(?:^|[\\s,/|-])${escapeRegExp(kNorm)}(?:$|[\\s,/|-])`, 'i');
+  return re.test(cNorm);
+}
+
+const CITY_REGION_PARENT_COUNTRY: Record<string, string> = {
+  bali: 'indonesia',
+  indonesia: 'indonesia',
+  dubai: 'united arab emirates',
+  uae: 'united arab emirates',
+  china: 'china',
+  'hong kong': 'china',
+};
+
 export function resolveDestinationLinkedCities(
   destinationName: string,
   countryName: string,
@@ -227,38 +266,73 @@ export function resolveDestinationLinkedCities(
   const rawKey = normalizeDestinationKey(destinationName);
   const destNorm = DESTINATION_ALIASES[rawKey] || rawKey;
   const countryNorm = normalizeDestinationKey(countryName);
+  const authDest =
+    AUTHORITATIVE_DEST_BY_KEY.get(rawKey) || AUTHORITATIVE_DEST_BY_KEY.get(destNorm);
+  const authDestId = authDest ? `dest-${authDest.id}` : '';
 
-  // Check explicit regional hub mapping first (for states/regions inside India, Indonesia, UAE)
+  const directTagMatches = masterCities.filter((c) => {
+    const cDestId = normalizeDestinationKey(c.destinationId || '');
+    const cDestName = normalizeDestinationKey(c.destinationName || '');
+    const cDestAlias = cDestName ? DESTINATION_ALIASES[cDestName] || cDestName : '';
+    if (authDestId && cDestId && cDestId === authDestId.toLowerCase()) return true;
+    if (cDestName && (cDestName === rawKey || cDestName === destNorm || cDestAlias === destNorm)) {
+      return true;
+    }
+    return false;
+  });
+
+  // Check explicit regional hub mapping first (for states/regions inside India, Indonesia, UAE, China)
   const regionalKey = Object.keys(DESTINATION_REGIONAL_CITIES).find(
     (k) =>
       rawKey === k ||
       destNorm === k ||
-      destNorm.includes(k) ||
-      (destNorm.length >= 4 && k.includes(destNorm))
+      (k.length >= 4 &&
+        (new RegExp(`(?:^|[\\s,&/+|-])${escapeRegExp(k)}(?:$|[\\s,&/+|-])`, 'i').test(destNorm) ||
+          new RegExp(`(?:^|[\\s,&/+|-])${escapeRegExp(destNorm)}(?:$|[\\s,&/+|-])`, 'i').test(k)))
   );
+
   if (regionalKey) {
-    const cityKeywords = DESTINATION_REGIONAL_CITIES[regionalKey].map((n) => n.toLowerCase());
-    const matches = masterCities.filter((c) => {
-      const cName = c.name.trim().toLowerCase();
-      return cityKeywords.some((kw) => cName === kw || cName.includes(kw));
+    const requiredCountry =
+      CITY_REGION_PARENT_COUNTRY[regionalKey] || countryNorm || 'india';
+    const cityKeywords = DESTINATION_REGIONAL_CITIES[regionalKey];
+    const regionalMatches = masterCities.filter((c) => {
+      const cCountry = stripCityDiacritics(c.country || '');
+      if (requiredCountry && cCountry && cCountry !== requiredCountry) {
+        return false;
+      }
+      return cityKeywords.some((kw) => matchesBoundedCityKeyword(c.name, kw));
     });
-    if (matches.length > 0) return matches;
+
+    const combinedMap = new Map<string, MasterCity>();
+    for (const c of [...regionalMatches, ...directTagMatches]) {
+      if (!combinedMap.has(c.id)) combinedMap.set(c.id, c);
+    }
+    if (combinedMap.size > 0) {
+      return Array.from(combinedMap.values());
+    }
   }
 
-  // Fallback: match by parent country in Master Cities
+  // Whole-country destination match: filter strictly by parent country + direct tags
   if (countryNorm) {
     const byCountry = masterCities.filter(
-      (c) => (c.country || '').trim().toLowerCase() === countryNorm
+      (c) => stripCityDiacritics(c.country || '') === countryNorm
     );
-    if (byCountry.length > 0) return byCountry;
+    const combinedMap = new Map<string, MasterCity>();
+    for (const c of [...directTagMatches, ...byCountry]) {
+      if (!combinedMap.has(c.id)) combinedMap.set(c.id, c);
+    }
+    if (combinedMap.size > 0) return Array.from(combinedMap.values());
   }
 
-  // Final fallback: direct city/destination match
+  // Exact fallback only for uncatalogued custom destinations matching country or destination tag
+  if (directTagMatches.length > 0) {
+    return directTagMatches;
+  }
   if (destNorm) {
     return masterCities.filter(
       (c) =>
-        c.name.trim().toLowerCase().includes(destNorm) ||
-        c.country.trim().toLowerCase().includes(destNorm)
+        stripCityDiacritics(c.country || '') === destNorm ||
+        matchesBoundedCityKeyword(c.name, destNorm)
     );
   }
 
@@ -278,6 +352,9 @@ export function toMasterDestinationEntity(
       ? linked.map((c) => c.name)
       : record.cities || regionalCities || [];
 
+  const resolvedImage =
+    record.coverImageUrl || record.imageUrl || DESTINATION_COVER_IMAGES[nameKey];
+
   return {
     id: `dest-${record.id}`,
     countryId: record.countryId,
@@ -288,7 +365,8 @@ export function toMasterDestinationEntity(
       ? Number(record.cityCount)
       : cityNames.length,
     cities: cityNames,
-    imageUrl: record.imageUrl || DESTINATION_COVER_IMAGES[nameKey],
+    imageUrl: resolvedImage,
+    coverImageUrl: resolvedImage,
     createdAt: record.createdAt || '2025-10-11 15:26:37',
   };
 }
@@ -318,6 +396,14 @@ export function mergeMasterDestinationRecords(
   const cleanName = cleanDestinationName(primary.name || secondary.name);
   const nameKey = cleanName.toLowerCase();
   const authMatch = AUTHORITATIVE_DEST_BY_KEY.get(nameKey);
+  const mergedCover =
+    resolveAuthoritativeCoverUrl(
+      primary.coverImageUrl || primary.imageUrl,
+      resolveAuthoritativeCoverUrl(
+        secondary.coverImageUrl || secondary.imageUrl,
+        CRM_DESTINATION_LOCAL_IMAGES[nameKey] || DESTINATION_COVER_IMAGES[nameKey]
+      )
+    ) || undefined;
 
   return {
     ...secondary,
@@ -337,14 +423,8 @@ export function mergeMasterDestinationRecords(
         : Math.max(Number(primary.citiesCount) || 0, Number(secondary.citiesCount) || 0),
     cities:
       (primary.cities && primary.cities.length > 0 ? primary.cities : secondary.cities) || [],
-    imageUrl:
-      resolveAuthoritativeCoverUrl(
-        primary.imageUrl,
-        resolveAuthoritativeCoverUrl(
-          secondary.imageUrl,
-          CRM_DESTINATION_LOCAL_IMAGES[nameKey] || DESTINATION_COVER_IMAGES[nameKey]
-        )
-      ) || undefined,
+    imageUrl: mergedCover,
+    coverImageUrl: mergedCover,
     policies: primary.policies || secondary.policies,
   };
 }
@@ -373,6 +453,12 @@ export function deduplicateMasterDestinations(
     const nameKey = cleanName.toLowerCase();
     const authByKey = AUTHORITATIVE_DEST_BY_KEY.get(nameKey);
 
+    const resolvedPreparedImg =
+      resolveAuthoritativeCoverUrl(
+        raw.coverImageUrl || raw.imageUrl,
+        CRM_DESTINATION_LOCAL_IMAGES[nameKey] || DESTINATION_COVER_IMAGES[nameKey]
+      ) || undefined;
+
     const prepared: MasterDestination = {
       ...raw,
       id: authByKey ? `dest-${authByKey.id}` : String(raw.id || ''),
@@ -388,11 +474,8 @@ export function deduplicateMasterDestinations(
         authByKey !== undefined
           ? authByKey.cityCount
           : Number(raw.citiesCount) || raw.cities?.length || 1,
-      imageUrl:
-        resolveAuthoritativeCoverUrl(
-          raw.imageUrl,
-          CRM_DESTINATION_LOCAL_IMAGES[nameKey] || DESTINATION_COVER_IMAGES[nameKey]
-        ) || undefined,
+      imageUrl: resolvedPreparedImg,
+      coverImageUrl: resolvedPreparedImg,
     };
 
     const dupIdx = deduped.findIndex((existing) =>
@@ -450,14 +533,20 @@ export function mergeWithInitialMasterDestinations(
     const storedMatch = existingByKey.get(normalizeDestinationKey(seedItem.name));
     if (!storedMatch) return seedItem;
     const nameKey = normalizeDestinationKey(seedItem.name);
-    const localCover = CRM_DESTINATION_LOCAL_IMAGES[nameKey] || seedItem.imageUrl;
+    const localCover =
+      CRM_DESTINATION_LOCAL_IMAGES[nameKey] || seedItem.coverImageUrl || seedItem.imageUrl;
+    const resolvedCover = resolveAuthoritativeCoverUrl(
+      storedMatch.coverImageUrl || storedMatch.imageUrl,
+      localCover
+    );
     return {
       ...seedItem,
       cities:
         storedMatch.cities && storedMatch.cities.length > 0
           ? storedMatch.cities
           : seedItem.cities,
-      imageUrl: resolveAuthoritativeCoverUrl(storedMatch.imageUrl, localCover),
+      imageUrl: resolvedCover,
+      coverImageUrl: resolvedCover,
       policies: storedMatch.policies || seedItem.policies,
     };
   });
@@ -475,16 +564,22 @@ export function findMasterDestinationMatch(
   if (!qRaw) return undefined;
   const qAlias = DESTINATION_ALIASES[qRaw] || qRaw;
 
-  return (
+  const exact =
     masterDestinations.find((d) => normalizeDestinationKey(d.name) === qRaw) ||
-    masterDestinations.find((d) => normalizeDestinationKey(d.name) === qAlias) ||
-    masterDestinations.find(
-      (d) =>
-        qRaw.includes(normalizeDestinationKey(d.name)) ||
-        normalizeDestinationKey(d.name).includes(qRaw) ||
-        normalizeDestinationKey(d.country) === qRaw
-    )
-  );
+    masterDestinations.find((d) => normalizeDestinationKey(d.name) === qAlias);
+  if (exact) return exact;
+
+  return masterDestinations.find((d) => {
+    const dName = normalizeDestinationKey(d.name);
+    const dCountry = normalizeDestinationKey(d.country);
+    if (dCountry && dCountry === qRaw) return true;
+    if (!dName || dName.length < 3) return false;
+    const bounded = new RegExp(
+      `(?:^|[\\s,&/+|-])${escapeRegExp(dName)}(?:$|[\\s,&/+|-])`,
+      'i'
+    );
+    return bounded.test(qRaw) || bounded.test(qAlias);
+  });
 }
 
 export function resolveCountryFilterForDestination(
@@ -499,8 +594,102 @@ export function resolveCountryFilterForDestination(
   if (DESTINATION_REGIONAL_CITIES[q]) {
     if (q === 'bali' || q === 'indonesia') return 'Indonesia';
     if (q === 'dubai' || q === 'uae') return 'United Arab Emirates';
-    if (q === 'hong kong') return 'China';
+    if (q === 'hong kong' || q === 'china') return 'China';
     return 'India';
   }
   return undefined;
+}
+
+/**
+ * Strictly returns ONLY cities belonging to the selected destination (or country filter when no destination is set).
+ * Never leaks cities from other destinations or countries; returns [] if none match yet.
+ */
+export function filterCitiesStrictlyByDestination(
+  cities: MasterCity[],
+  destination?: string,
+  masterDestinations: MasterDestination[] = [],
+  countryFilter?: string
+): MasterCity[] {
+  const destRaw = normalizeDestinationKey(destination || '');
+  const countryRaw = normalizeDestinationKey(countryFilter || '');
+  const hasDest =
+    Boolean(destRaw) && destRaw !== 'all' && destRaw !== 'all destinations';
+  const hasCountry =
+    Boolean(countryRaw) && countryRaw !== 'all' && countryRaw !== 'all countries';
+
+  if (hasDest) {
+    const matchedDest = findMasterDestinationMatch(destination || '', masterDestinations);
+    const targetName = matchedDest?.name || destination || '';
+    const targetCountry =
+      matchedDest?.country || resolveCountryFilterForDestination(targetName, masterDestinations) || '';
+    const linked = resolveDestinationLinkedCities(targetName, targetCountry, cities);
+
+    // Also include explicit destinationId / destinationName matches when custom destinations match directly
+    const targetDestId = normalizeDestinationKey(matchedDest?.id || '');
+    const targetDestKey = normalizeDestinationKey(targetName);
+    const targetAliasKey = DESTINATION_ALIASES[targetDestKey] || targetDestKey;
+
+    const map = new Map<string, MasterCity>();
+    for (const c of linked) {
+      map.set(c.id, c);
+    }
+    for (const c of cities) {
+      if (map.has(c.id)) continue;
+      const cDestId = normalizeDestinationKey(c.destinationId || '');
+      const cDestName = normalizeDestinationKey(c.destinationName || '');
+      if (
+        (targetDestId && cDestId && cDestId === targetDestId) ||
+        (cDestName && (cDestName === targetDestKey || cDestName === targetAliasKey))
+      ) {
+        map.set(c.id, c);
+      }
+    }
+
+    const result = Array.from(map.values());
+    if (hasCountry) {
+      return result.filter((c) => stripCityDiacritics(c.country || '') === countryRaw);
+    }
+    return result;
+  }
+
+  if (hasCountry) {
+    return cities.filter((c) => stripCityDiacritics(c.country || '') === countryRaw);
+  }
+
+  return cities;
+}
+
+export function doesCityBelongToDestination(
+  cityValue: string,
+  destination?: string,
+  cities: MasterCity[] = [],
+  masterDestinations: MasterDestination[] = []
+): boolean {
+  const cleanCity = stripCityDiacritics(stripCityAirportSuffix(cityValue || ''));
+  if (!cleanCity) return false;
+  const destNorm = normalizeDestinationKey(destination || '');
+  if (!destNorm || destNorm === 'all' || destNorm === 'all destinations') return true;
+  const scoped = filterCitiesStrictlyByDestination(cities, destination, masterDestinations);
+  return scoped.some(
+    (c) =>
+      stripCityDiacritics(c.name) === cleanCity ||
+      (c.airportCode || '').trim().toLowerCase() === cleanCity
+  );
+}
+
+export function doesCityBelongToCountry(
+  cityValue: string,
+  countryName?: string,
+  cities: MasterCity[] = []
+): boolean {
+  const cleanCity = stripCityDiacritics(stripCityAirportSuffix(cityValue || ''));
+  if (!cleanCity) return false;
+  const countryNorm = normalizeDestinationKey(countryName || '');
+  if (!countryNorm || countryNorm === 'all' || countryNorm === 'all countries') return true;
+  return cities.some(
+    (c) =>
+      stripCityDiacritics(c.country || '') === countryNorm &&
+      (stripCityDiacritics(c.name) === cleanCity ||
+        (c.airportCode || '').trim().toLowerCase() === cleanCity)
+  );
 }

@@ -67,10 +67,12 @@ import {
   cleanHotelLocationText,
   cleanHotelName,
   deduplicateMasterHotels,
+  ensureUniqueMasterHotelImages,
   findDuplicateMasterHotel,
   isExcludedHotelEntry,
   mergeMasterHotelRecords,
   mergeWithInitialMasterHotels,
+  resolveHospitalityFallbackImage,
 } from '@/data/masterHotels';
 import {
   INITIAL_MASTER_AIRLINE_ENTITIES,
@@ -96,10 +98,15 @@ import {
   cleanSightseeingTitle,
   deduplicateMasterSightseeing,
   findDuplicateMasterSightseeing,
+  getSightseeingPhoto,
   isJunkSightseeingTitle,
+  isLegacyOrLowResSightseeingImage,
   mergeMasterSightseeingRecords,
   mergeWithInitialMasterSightseeing,
+  resolveSightseeingDestinationImageUrl,
+  syncMasterSightseeingDestinationImages,
 } from '@/data/masterSightseeing';
+import { resolveCrmImageUrl } from '@/utils/crmImageRegistry';
 import {
   INITIAL_MASTER_ADDON_SERVICE_ENTITIES,
   cleanAddonServiceName,
@@ -138,6 +145,8 @@ const STORAGE_KEY_MASTER_AIRLINES = 'skyra_master_airlines';
 const STORAGE_KEY_MASTER_CRUISES = 'skyra_master_cruises';
 const STORAGE_KEY_MASTER_VEHICLES = 'skyra_master_vehicles';
 const STORAGE_KEY_MASTER_SIGHTSEEING = 'skyra_master_sightseeing';
+const STORAGE_KEY_MASTER_SIGHTSEEING_VERSION = 'skyra_sightseeing_hd_v2';
+const MASTER_SIGHTSEEING_SCHEMA_VERSION = '2026.12.03.v2';
 const STORAGE_KEY_MASTER_ADDON_SERVICES = 'skyra_master_addon_services';
 const STORAGE_KEY_MASTER_VISA_TYPES = 'travelcrm_master_visa_types_v3';
 const STORAGE_KEY_MASTER_TESTIMONIALS = 'travelcrm_master_testimonials_v3';
@@ -1083,9 +1092,19 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         c.country.trim().toLowerCase() === cleanCountry.toLowerCase()
     );
     if (existing) {
-      if (cleanCode && !existing.airportCode) {
-        updateCity(existing.id, { airportCode: cleanCode });
-        return { ...existing, airportCode: cleanCode };
+      const nextCode = cleanCode && !existing.airportCode ? cleanCode : undefined;
+      const nextDestId =
+        !existing.destinationId && data.destinationId ? data.destinationId : undefined;
+      const nextDestName =
+        !existing.destinationName && data.destinationName ? data.destinationName : undefined;
+      if (nextCode || nextDestId || nextDestName) {
+        const patch: Partial<MasterCity> = {
+          ...(nextCode ? { airportCode: nextCode } : {}),
+          ...(nextDestId ? { destinationId: nextDestId } : {}),
+          ...(nextDestName ? { destinationName: nextDestName } : {}),
+        };
+        updateCity(existing.id, patch);
+        return { ...existing, ...patch };
       }
       return existing;
     }
@@ -1093,6 +1112,8 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ...data,
       name: cleanName,
       country: cleanCountry,
+      destinationId: data.destinationId?.trim() || undefined,
+      destinationName: data.destinationName?.trim() || undefined,
       airportCode: cleanCode,
       id: `city-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -1169,26 +1190,30 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           prev.map((d) => (String(d.id) === String(existing.id) ? merged : d))
         )
       );
-      if (data.imageUrl && data.imageUrl.trim()) {
-        syncPdfCoverFromDestination(merged.name, data.imageUrl.trim());
+      const nextImg = (data.coverImageUrl || data.imageUrl || '').trim();
+      if (nextImg) {
+        syncPdfCoverFromDestination(merged.name, nextImg);
       }
       return merged;
     }
 
+    const resolvedImg =
+      data.coverImageUrl ||
+      data.imageUrl ||
+      DESTINATION_COVER_IMAGES[nameKey] ||
+      undefined;
     const newDest: MasterDestination = {
       ...data,
       name: cleanName,
       country: cleanDestinationName(data.country || ''),
-      imageUrl:
-        data.imageUrl ||
-        DESTINATION_COVER_IMAGES[nameKey] ||
-        undefined,
+      imageUrl: resolvedImg,
+      coverImageUrl: resolvedImg,
       id: `dest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
       createdAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
     };
     setMasterDestinations((prev) => deduplicateMasterDestinations([newDest, ...prev]));
-    if (newDest.imageUrl) {
-      syncPdfCoverFromDestination(newDest.name, newDest.imageUrl);
+    if (resolvedImg) {
+      syncPdfCoverFromDestination(newDest.name, resolvedImg);
     }
     return newDest;
   };
@@ -1201,6 +1226,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const matched = masterDestinations.find((d) => d.id === id);
     const nextDestName =
       updates.name !== undefined ? cleanDestinationName(updates.name) : matched?.name || '';
+    const nextImg = (updates.coverImageUrl || updates.imageUrl || '').trim();
     setMasterDestinations((prev) =>
       deduplicateMasterDestinations(
         prev.map((d) =>
@@ -1208,6 +1234,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ? {
                 ...d,
                 ...updates,
+                ...(nextImg ? { imageUrl: nextImg, coverImageUrl: nextImg } : {}),
                 name:
                   updates.name !== undefined ? cleanDestinationName(updates.name) : d.name,
                 country:
@@ -1219,8 +1246,8 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         )
       )
     );
-    if (updates.imageUrl && updates.imageUrl.trim() && nextDestName) {
-      syncPdfCoverFromDestination(nextDestName, updates.imageUrl.trim());
+    if (nextImg && nextDestName) {
+      syncPdfCoverFromDestination(nextDestName, nextImg);
     }
   };
 
@@ -1296,15 +1323,33 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return merged;
     }
 
+    const takenUrls = new Set(
+      masterHotels.map((h) => String(h.imageUrl || '').trim()).filter(Boolean)
+    );
+    const incomingUrl = String(data.imageUrl ?? data.imagePath ?? '').trim();
+    const isCustomUpload = /^(data:|blob:)/i.test(incomingUrl);
+    const uniqueImg =
+      incomingUrl && (isCustomUpload || !takenUrls.has(incomingUrl))
+        ? incomingUrl
+        : resolveHospitalityFallbackImage({
+            hotelName: cleanedName,
+            city: cleanedCity,
+            destination: cleanedDest,
+            starCategory: data.starCategory,
+            excludeUrls: takenUrls,
+          });
+
     const newHotel: MasterHotel = {
       ...data,
       id: `htl-${Date.now().toString(36)}`,
       name: cleanedName,
       city: cleanedCity,
       destination: cleanedDest,
+      imageUrl: uniqueImg,
+      imagePath: uniqueImg,
       createdAt: createdStamp,
     };
-    setMasterHotels((prev) => deduplicateMasterHotels([newHotel, ...prev]));
+    setMasterHotels((prev) => ensureUniqueMasterHotelImages(deduplicateMasterHotels([newHotel, ...prev])));
     return newHotel;
   };
 
@@ -1314,7 +1359,8 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const updateHotel = (id: string, updates: Partial<MasterHotel>) => {
     setMasterHotels((prev) =>
-      deduplicateMasterHotels(
+      ensureUniqueMasterHotelImages(
+        deduplicateMasterHotels(
         prev
           .map((h) =>
             h.id === id
@@ -1349,6 +1395,7 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               : h
           )
           .filter((h) => !isExcludedHotelEntry(h))
+        )
       )
     );
   };
@@ -1567,13 +1614,41 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          return mergeWithInitialMasterSightseeing(parsed);
+          const needsForceSync =
+            localStorage.getItem(STORAGE_KEY_MASTER_SIGHTSEEING_VERSION) !==
+            MASTER_SIGHTSEEING_SCHEMA_VERSION;
+          const migrated = mergeWithInitialMasterSightseeing(
+            parsed,
+            masterDestinations,
+            undefined,
+            needsForceSync
+          );
+          if (needsForceSync) {
+            try {
+              localStorage.setItem(STORAGE_KEY_MASTER_SIGHTSEEING, JSON.stringify(migrated));
+              localStorage.setItem(
+                STORAGE_KEY_MASTER_SIGHTSEEING_VERSION,
+                MASTER_SIGHTSEEING_SCHEMA_VERSION
+              );
+            } catch (writeErr) {
+              console.warn('Could not persist migrated sightseeing store immediately:', writeErr);
+            }
+          }
+          return migrated;
         }
       }
     } catch (e) {
       console.error('Failed to load master sightseeing:', e);
     }
-    return initialMasterSightseeing;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_MASTER_SIGHTSEEING_VERSION,
+        MASTER_SIGHTSEEING_SCHEMA_VERSION
+      );
+    } catch {
+      // Ignore storage quota / private mode failures
+    }
+    return syncMasterSightseeingDestinationImages(initialMasterSightseeing, masterDestinations);
   });
 
   const addSightseeing = (data: Omit<MasterSightseeingItem, 'id' | 'createdAt'>): MasterSightseeingItem => {
@@ -1583,6 +1658,14 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       .replace(/\u00a0/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    const resolvedDestImageUrl =
+      resolveCrmImageUrl(data.destinationImageUrl) ||
+      resolveSightseeingDestinationImageUrl(cleanedDest, masterDestinations, pdfCoverPhotos);
+    const resolvedImageUrl =
+      (isLegacyOrLowResSightseeingImage(data.imageUrl)
+        ? undefined
+        : resolveCrmImageUrl(data.imageUrl)) ||
+      getSightseeingPhoto(cleanedTitle, cleanedCity, cleanedDest, resolvedDestImageUrl);
     const createdStamp = new Date().toLocaleDateString('en-GB', {
       day: '2-digit',
       month: 'short',
@@ -1597,6 +1680,8 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         title: cleanedTitle,
         city: cleanedCity,
         destination: cleanedDest,
+        imageUrl: resolvedImageUrl,
+        destinationImageUrl: resolvedDestImageUrl,
         createdAt: createdStamp,
       };
     }
@@ -1614,6 +1699,8 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           title: cleanedTitle || existing.title,
           city: cleanedCity || existing.city,
           destination: cleanedDest || existing.destination,
+          imageUrl: data.imageUrl ? resolvedImageUrl : existing.imageUrl || resolvedImageUrl,
+          destinationImageUrl: resolvedDestImageUrl || existing.destinationImageUrl,
         },
         existing
       );
@@ -1631,6 +1718,8 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       title: cleanedTitle,
       city: cleanedCity,
       destination: cleanedDest,
+      imageUrl: resolvedImageUrl,
+      destinationImageUrl: resolvedDestImageUrl,
       createdAt: createdStamp,
     };
     setMasterSightseeing((prev) => deduplicateMasterSightseeing([newItem, ...prev]));
@@ -1645,32 +1734,50 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setMasterSightseeing((prev) =>
       deduplicateMasterSightseeing(
         prev
-          .map((s) =>
-            s.id === id
-              ? {
-                  ...s,
-                  ...updates,
-                  title:
-                    updates.title !== undefined
-                      ? cleanSightseeingTitle(updates.title)
-                      : cleanSightseeingTitle(s.title),
-                  city:
-                    updates.city !== undefined
-                      ? cleanSightseeingCity(updates.city)
-                      : cleanSightseeingCity(s.city),
-                  destination:
-                    updates.destination !== undefined
-                      ? String(updates.destination || '')
-                          .replace(/\u00a0/g, ' ')
-                          .replace(/\s+/g, ' ')
-                          .trim()
-                      : String(s.destination || '')
-                          .replace(/\u00a0/g, ' ')
-                          .replace(/\s+/g, ' ')
-                          .trim(),
-                }
-              : s
-          )
+          .map((s) => {
+            if (s.id !== id) return s;
+            const nextTitle =
+              updates.title !== undefined
+                ? cleanSightseeingTitle(updates.title)
+                : cleanSightseeingTitle(s.title);
+            const nextCity =
+              updates.city !== undefined
+                ? cleanSightseeingCity(updates.city)
+                : cleanSightseeingCity(s.city);
+            const nextDest =
+              updates.destination !== undefined
+                ? String(updates.destination || '')
+                    .replace(/\u00a0/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                : String(s.destination || '')
+                    .replace(/\u00a0/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+            const syncedDestImg =
+              resolveCrmImageUrl(updates.destinationImageUrl) ||
+              resolveSightseeingDestinationImageUrl(
+                nextDest,
+                masterDestinations,
+                pdfCoverPhotos
+              );
+            const candidateImg =
+              updates.imageUrl !== undefined ? updates.imageUrl : s.imageUrl;
+            const syncedImg =
+              (isLegacyOrLowResSightseeingImage(candidateImg)
+                ? undefined
+                : resolveCrmImageUrl(candidateImg)) ||
+              getSightseeingPhoto(nextTitle, nextCity, nextDest, syncedDestImg);
+            return {
+              ...s,
+              ...updates,
+              title: nextTitle,
+              city: nextCity,
+              destination: nextDest,
+              imageUrl: syncedImg,
+              destinationImageUrl: syncedDestImg,
+            };
+          })
           .filter((s) => !isJunkSightseeingTitle(s.title))
       )
     );
@@ -1694,6 +1801,10 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY_MASTER_SIGHTSEEING, JSON.stringify(masterSightseeing));
+      localStorage.setItem(
+        STORAGE_KEY_MASTER_SIGHTSEEING_VERSION,
+        MASTER_SIGHTSEEING_SCHEMA_VERSION
+      );
     } catch (e) {
       console.error('Failed to save master sightseeing:', e);
     }
@@ -2056,8 +2167,16 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!cleanUrl || !destinationName.trim()) return;
     setMasterDestinations((prev) => {
       const matched = findMasterDestinationMatch(destinationName, prev);
-      if (!matched || (matched.imageUrl || '').trim() === cleanUrl) return prev;
-      return prev.map((d) => (d.id === matched.id ? { ...d, imageUrl: cleanUrl } : d));
+      if (
+        !matched ||
+        ((matched.imageUrl || '').trim() === cleanUrl &&
+          (matched.coverImageUrl || '').trim() === cleanUrl)
+      ) {
+        return prev;
+      }
+      return prev.map((d) =>
+        d.id === matched.id ? { ...d, imageUrl: cleanUrl, coverImageUrl: cleanUrl } : d
+      );
     });
   };
 
@@ -2098,6 +2217,23 @@ export const QuotationProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return [newEntry, ...cleared];
     });
   }
+
+  // Keep every sightseeing item's exact destinationImageUrl synced with masterDestinations & pdfCoverPhotos
+  useEffect(() => {
+    setMasterSightseeing((prev) => {
+      const next = syncMasterSightseeingDestinationImages(
+        prev,
+        masterDestinations,
+        pdfCoverPhotos
+      );
+      const changed = next.some(
+        (item, idx) =>
+          item.destinationImageUrl !== prev[idx]?.destinationImageUrl ||
+          item.imageUrl !== prev[idx]?.imageUrl
+      );
+      return changed ? next : prev;
+    });
+  }, [masterDestinations, pdfCoverPhotos]);
 
   const addPdfCoverPhoto = (
     data: Omit<PdfCoverPhoto, 'id' | 'createdAt'>

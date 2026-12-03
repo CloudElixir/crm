@@ -7,6 +7,8 @@ import {
   DESTINATION_COVER_IMAGES,
   resolveDestinationLinkedCities,
 } from '@/data/masterDestinations';
+import { getDestinationDefaultCoverUrl } from '@/data/masterCoverPhotos';
+import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
 
 export interface DestinationSelectComboboxProps {
   value: string;
@@ -204,13 +206,17 @@ export const DestinationSelectCombobox: React.FC<DestinationSelectComboboxProps>
         ['europe', 'france', 'italy', 'swiss', 'switzerland', 'dubai', 'thailand', 'vietnam', 'singapore', 'bali'].some((k) =>
           cleanDraft.toLowerCase().includes(k)
         ));
+    const resolvedCover =
+      DESTINATION_COVER_IMAGES[cleanDraft.toLowerCase()] ||
+      getDestinationDefaultCoverUrl(cleanDraft, masterDestinations);
     const created = addDestination({
       name: cleanDraft,
       country: isIntl ? cleanDraft : 'India',
       type: isIntl ? 'International' : 'Domestic',
       citiesCount: 1,
       cities: [],
-      imageUrl: DESTINATION_COVER_IMAGES[cleanDraft.toLowerCase()],
+      imageUrl: resolvedCover,
+      coverImageUrl: resolvedCover,
     });
     handleSelect(created);
   };
@@ -316,6 +322,12 @@ export const DestinationSelectCombobox: React.FC<DestinationSelectComboboxProps>
                     resolveDestinationLinkedCities(dest.name, dest.country, masterCities).length ||
                     dest.citiesCount ||
                     0;
+                  const destThumbFallback = getDestinationDefaultCoverUrl(
+                    dest.name,
+                    masterDestinations
+                  );
+                  const destThumbUrl =
+                    resolveCrmImageUrl(dest.coverImageUrl || dest.imageUrl) || destThumbFallback;
 
                   return (
                     <button
@@ -335,11 +347,19 @@ export const DestinationSelectCombobox: React.FC<DestinationSelectComboboxProps>
                             : 'text-[#0F172A] dark:text-[#E2E8F0] hover:bg-slate-50 dark:hover:bg-white/[0.04]'
                       }`}
                     >
-                      <div className="min-w-0 flex items-center gap-1.5">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full overflow-hidden border border-[#E2E8F0] dark:border-[#2B3554] bg-slate-100 dark:bg-[#1E2640] shrink-0">
+                          <img
+                            src={destThumbUrl}
+                            alt={dest.name}
+                            onError={(e) => handleImageFallbackError(e, destThumbFallback)}
+                            className="w-full h-full rounded-full object-cover"
+                          />
+                        </div>
                         {dest.type === 'Domestic' ? (
-                          <Home className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                          <Home className="w-3 h-3 text-rose-500 shrink-0" />
                         ) : (
-                          <Globe className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                          <Globe className="w-3 h-3 text-sky-500 shrink-0" />
                         )}
                         <span className="font-medium truncate">{dest.name}</span>
                         {dest.country && normalizeText(dest.country) !== normalizeText(dest.name) && (

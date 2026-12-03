@@ -1,10 +1,24 @@
-import { MasterSightseeingItem } from '@/types/quotation';
+import {
+  MasterDestination,
+  MasterSightseeingItem,
+  PdfCoverPhoto,
+} from '@/types/quotation';
 import {
   matchesHotelCity,
   matchesHotelDestination,
   normalizeLocationToken,
 } from '@/data/masterHotels';
-import { preferCrmImageOrCustom, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
+import {
+  CRM_DESTINATION_LOCAL_IMAGES,
+  canonicalDestinationKey,
+  findPrimaryCoverForDestination,
+  getDestinationDefaultCoverUrl,
+} from '@/data/masterCoverPhotos';
+import {
+  CRM_SIGHTSEEING_IMAGE_FILES,
+  preferCrmImageOrCustom,
+  resolveCrmImageUrl,
+} from '@/utils/crmImageRegistry';
 
 export interface MasterSightseeingRecord {
   id: number;
@@ -18,42 +32,296 @@ export interface MasterSightseeingRecord {
   startTime: string | null;
   createdAt: string;
   imageUrl?: string | null;
+  destinationImageUrl?: string | null;
 }
 
 const SIGHTSEEING_PHOTO_POOLS = {
   beachIslandFerry: [
-    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1559128010-7c1ad6e8b6a9?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/sightseeing/andaman-elephant-beach-snorkeling.jpg',
+    '/crmimage/sightseeing/maldives-coral-island.jpg',
+    '/crmimage/sightseeing/seychelles-praslin-anse-lazio.jpg',
+    '/crmimage/sightseeing/mauritius-ile-aux-cerfs.jpg',
   ],
   mountainValleySnow: [
-    'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/sightseeing/solang-valley-manali.jpg',
+    '/crmimage/sightseeing/gulmarg-snow-meadows.jpg',
+    '/crmimage/sightseeing/sonamarg-thajiwas.jpg',
+    '/crmimage/sightseeing/yumthang-valley-sikkim.jpg',
   ],
   desertSkyline: [
-    'https://images.unsplash.com/photo-1451337516015-6b6e9a44a8a3?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/sightseeing/uae-desert-safari-bbq.jpg',
+    '/crmimage/sightseeing/wahiba-sands-oman.jpg',
+    '/crmimage/sightseeing/khor-al-adaid-qatar.jpg',
+    '/crmimage/sightseeing/jaisalmer-sam-dunes.jpg',
   ],
   templeCulturalCity: [
-    'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1525625293386-3f8f99389edd?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/sightseeing/jaipur-hawa-mahal.jpg',
+    '/crmimage/sightseeing/muscat-grand-mosque.jpg',
+    '/crmimage/sightseeing/up-varanasi-ganga-aarti.jpg',
+    '/crmimage/sightseeing/hong-kong-victoria-peak.jpg',
   ],
   wildlifeSafariWaterfall: [
-    'https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1549366021-9f761d450615?auto=format&fit=crop&w=1600&q=90',
-    'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1600&q=90',
+    '/crmimage/sightseeing/kaziranga-rhino-safari.jpg',
+    '/crmimage/sightseeing/ranthambore-tiger-safari.jpg',
+    '/crmimage/sightseeing/nohkalikai-falls-cherrapunji.jpg',
+    '/crmimage/sightseeing/sa-addo-elephant-park.jpg',
   ],
   transferDrive: [
-    '/crmimage/hotel_transfer_1791871358.jpg',
-    '/crmimage/Drop_to_Airport_1764075589.png',
+    '/crmimage/sightseeing/andaman-port-blair-airport-arrival.jpg',
+    '/crmimage/sightseeing/azerbaijan-baku-airport-arrival.jpg',
+    '/crmimage/sightseeing/singapore-changi-terminal-departure.jpg',
+    '/crmimage/sightseeing/malaysia-kl-highway-departure.jpg',
+    '/crmimage/sightseeing/bali-ubud-scenic-hotel-transfer.jpg',
+    '/crmimage/sightseeing/vietnam-da-nang-airport-departure.jpg',
   ],
 };
+
+export const LEGACY_UPGRADED_SIGHTSEEING_BASENAMES = new Set<string>([
+  'addo_elephant_national_park_1766123186.png',
+  'adf_1787997893.jpg',
+  'alas_harum_bali_1791884470.jpg',
+  'aloha_swing_1791883471.jpg',
+  'aquaria_1763987540.png',
+  'austin_roberts_bird_sanctuary_1766392569.png',
+  'ayung_river_1791888287.jpg',
+  'bali_atv_kuber_tandem_adventure_1791885101.jpg',
+  'bali_dining_1791884811.jpg',
+  'bali_massage_1791886901.jpg',
+  'bali_massage_1791888154.jpg',
+  'bali_zoo_1791884256.jpg',
+  'banana_boat_ride_1791883903.jpg',
+  'bangkok_airport_1791805978.jpg',
+  'bayworld_1766151838.png',
+  'betaab_valley__aru_valley__and_chandanwari_1794501194.png',
+  'botanical_garden_gerorge_1766047732.png',
+  'bua_tong_sticky_waterfall_1791804801.jpg',
+  'candle_night_dinner_1791885456.jpg',
+  'candle_night_dinner_1791887014.jpg',
+  'chai_lai_orchid_1791804693.jpg',
+  'chatgpt_image_dec_13__2025__09_46_58_am_1765599440.png',
+  'chatgpt_image_nov_28__2025__04_56_51_am_1764286076.png',
+  'chatgpt_image_nov_28__2025__04_56_51_am_1764288522.png',
+  'chatgpt_image_oct_16__2025__06_41_18_pm_1760620307.png',
+  'chiang_mai_1791804217.jpg',
+  'coach_transfer_1764226699.png',
+  'coach_transfer_1764226833.png',
+  'coach_transfer_1766211033.png',
+  'coach_transfer_1766211258.png',
+  'cruise_terminal_1766210822.png',
+  'cruise_terminal_1766210876.png',
+  'dall__e_2025-10-16_18.12.09_-_a_stunning_view_of_abu_dhabi_city_tour_highlights__featuring_the_sheikh_zayed_grand_mosque__emirates_palace__etihad_towers__and_corniche_road._the_cit_1760620159.jpg',
+  'dall__e_2025-10-16_18.12.09_-_a_stunning_view_of_abu_dhabi_city_tour_highlights__featuring_the_sheikh_zayed_grand_mosque__emirates_palace__etihad_towers__and_corniche_road._the_cit_1760620204.jpg',
+  'danu_bratan_temple_1791887183.jpg',
+  'delta_melong_1770709885.jpg',
+  'departure_1791806114.jpg',
+  'diamond_beach_1791888451.jpg',
+  'disposal_vehicle_1764075386.png',
+  'dolphin_show_1763706522.png',
+  'dolphin_show_1763708084.png',
+  'drop_to_airport_1764075589.png',
+  'drop_to_airport_1764226077.png',
+  'drop_to_airport_1764226314.png',
+  'drop_to_airport_1764226333.png',
+  'drop_to_airport_1764226516.png',
+  'durban_centre_1766122813.png',
+  'east_bali_1791885657.jpg',
+  'east_bali_1791887389.jpg',
+  'eden_island_marina_1791954670.jpg',
+  'elephant-beach-andaman.jpg',
+  'ferry_1763707741.png',
+  'ferry_1763707763.png',
+  'ferry_1764225429.png',
+  'ferry_1764225778.png',
+  'ferry_1764225799.png',
+  'ferry_1764225820.png',
+  'ferry_1764225930.png',
+  'ferry_boat_1791809065.jpg',
+  'ferry_boat_1791891776.jpg',
+  'ferry_boat_1791892242.jpg',
+  'ferry_boat_1791894935.jpg',
+  'ferry_boat_1791953141.jpg',
+  'ferry_boat_1791953544.jpg',
+  'ferry_transfer-phi_phi__tonsai_pier__to_krabi_airport_1791803992.jpg',
+  'ferry_transfer-phi_phi__tonsai_pier__to_krabi_airport_1791805683.jpg',
+  'ferry_transfer_1764225374.png',
+  'ferry_transfer_1764225758.png',
+  'ferry_transfer_1764225838.png',
+  'finns_beach_club_visit_1791887958.jpg',
+  'fly_1764075752.png',
+  'fly_1764075778.png',
+  'fly_1764076113.png',
+  'fly_1764226260.png',
+  'fly_1764226432.png',
+  'fly_1764226450.png',
+  'gabala_city_1791892999.jpg',
+  'golden_mile_beach_1766121054.png',
+  'greenmarket_square_1766039708.png',
+  'halong_bay_highlights_day_tour_with_lunch_1770710833.jpg',
+  'halong_bay_highlights_day_tour_with_lunch_1770711409.jpg',
+  'hobie_beach_1766123946.png',
+  'hong_kong_city_1791893555.jpg',
+  'hong_kong_city_1791894871.jpg',
+  'hotel_in_patong_1791805850.jpg',
+  'hotel_transfer_1764075213.png',
+  'hotel_transfer_1764224989.png',
+  'hotel_transfer_1764225516.png',
+  'hotel_transfer_1764225900.png',
+  'hotel_transfer_1764226287.png',
+  'hotel_transfer_1764226352.png',
+  'hotel_transfer_1764226481.png',
+  'hotel_transfer_1791871358.jpg',
+  'hotel_transfer_1791882591.jpg',
+  'hotel_transfer_1791884550.jpg',
+  'hotel_transfer_1791888365.jpg',
+  'hotel_transfer_1791891532.jpg',
+  'hotel_transfer_1791892439.jpg',
+  'hotel_transfer_1791893206.jpg',
+  'hotel_transfer_1791893438.jpg',
+  'hotel_transfer_1791894993.jpg',
+  'hotel_transfer_1791953706.jpg',
+  'hotel_transfer_1791953875.jpg',
+  'humewood_beach_1766124147.png',
+  'hunuman_world_1791807247.jpeg',
+  'ile_aux_cerfs_island_tour_1767961839.png',
+  'image_17-11-26_at_4.48______pm_1795237618.png',
+  'image_17-11-26_at_4.54______pm_1795238015.png',
+  'image_17-11-26_at_5.20______pm_1795237843.png',
+  'image_1766063373.png',
+  'images__1__1770728515.jpg',
+  'images__1__1770876224.jpg',
+  'images__1__1770876397.jpg',
+  'images__1__1770876647.jpg',
+  'images__1__1770876883.jpg',
+  'images__1__1770877059.jpg',
+  'jmusem_1766059727.png',
+  'jungle_swing_1791887528.jpg',
+  'kingdom_of_lights_1791800636.jpg',
+  'kings_beach_1766123774.png',
+  'koh_samui_city_1791805598.jpg',
+  'koh_samui_island_hopping_tour_1791805399.jpg',
+  'krabi_7_island_sunset_tour_1791968251.jpg',
+  'kragga_kamma_game_park_1766125326.png',
+  'la_digue_island_tour_1791954490.jpg',
+  'legoland_1791894588.jpg',
+  'lempuyang_temple_1791884916.jpg',
+  'macau_1791953307.jpg',
+  'macau_1791953390.jpg',
+  'mahanakhon_skywalk_1791545142.jpg',
+  'map_of_africa_viewpoint_1766058803.png',
+  'marina_sands_and_gardens_1766211383.png',
+  'marine_park_in_gianyar__bali_1791886581.jpg',
+  'mauritius_1767961325.png',
+  'miracle_graden_1760617612.jpg',
+  'moses_mabhida_stadium_1766121711.png',
+  'mount_agung_1791885308.jpg',
+  'mount_batur_sunrise_trekking_1791884366.jpg',
+  'muizenberg_beach_1766041331.png',
+  'national_zoological_gardens_1766387093.png',
+  'neil-island-andaman.jpg',
+  'neil-island-transfer.jpg',
+  'neil_island_1791891450.jpg',
+  'neil_island_1791891994.jpg',
+  'nelson_mandela_house_1766060472.png',
+  'ngong_ping_village_1791893780.jpg',
+  'ninh_binh_1770707416.jpg',
+  'north_m_1767961535.png',
+  'oceanarium_1766209252.png',
+  'oceanarium_1766209312.png',
+  'padang_padang_beach_1791883672.jpg',
+  'phu_quoc_1791870617.jpg',
+  'phuket_to_phi_phi_island_transfer_by_ferry_1791800778.jpg',
+  'pretoria_national_botanical_garden_1766392235.png',
+  'pretoria_nature_reserve_1766393213.png',
+  'pvt_feery_1764288499.png',
+  'pvt_feery_1764288821.png',
+  'redberry_farm_1766058623.png',
+  'road_transfer_1763704061.png',
+  'road_transfer_1764225993.png',
+  'screenshot_2026-09-03_161344_1788432352.png',
+  'screenshot_2026-10-29_152303_1793267745.png',
+  'screenshot_2026-10-29_153749_1793268497.png',
+  'screenshot_2026-10-29_155010_1793269246.png',
+  'screenshot_2026-10-29_155714_1793269671.png',
+  'screenshot_2026-10-31_125344_1793431466.png',
+  'screenshot_2026-11-12_123630_1794467225.png',
+  'screenshot_2026-11-12_124959_1794468021.png',
+  'sea_life_bangkok_ocean_world_1791545684.jpg',
+  'sentosa_sic_1_1766125577.png',
+  'shutterstock788375635-1684471078365_1770709254.jpeg',
+  'sightseeing_107_1781163856.png',
+  'sightseeing_1781261927_6a2be667ae677.png',
+  'sightseeing_1782392930_6a3d286213e2c.png',
+  'sightseeing_1783662942_6a50895ece5ec.png',
+  'sightseeing_1783673664_6a50b340ba617.png',
+  'sightseeing_1784022134_6a560476e666b.png',
+  'sightseeing_498_1781163959.png',
+  'sightseeing_98_1781163786.png',
+  'sky_1775559603.png',
+  'south_african_museum___castle_of_good_hope_1766037309.png',
+  'sun_city_1766059374.png',
+  'sunset_tour_with_uluwatu_temple_1765601066.png',
+  'tirta_empul_1791887821.jpg',
+  'train_musem_1766047525.png',
+  'ubud_village_1791886428.jpg',
+  'uluwatu_temple_in_bali_1791886058.jpg',
+  'umgeni_river_bird_park_1766122422.png',
+  'union_building_1766385969.png',
+  'unnamed_1763449211.jpg',
+  'victoria_bay__vic_bay__1766051176.png',
+  'victoria_street_market_1766122111.png',
+  'voortrekker_monument_1766386353.png',
+  'zoo_1766210278.png',
+  'zoo_1766210595.png',
+]);
+
+export function isUserUploadedSightseeingImage(url?: string | null): boolean {
+  const clean = String(url || '').trim();
+  if (!clean) return false;
+  if (/^(data:image\/|blob:)/i.test(clean)) return true;
+  return /^https?:\/\//i.test(clean) && !/images\.unsplash\.com/i.test(clean);
+}
+
+export function isLegacyOrLowResSightseeingImage(url?: string | null): boolean {
+  const clean = String(url || '').trim();
+  if (!clean) return true;
+  if (isUserUploadedSightseeingImage(clean)) return false;
+  if (/images\.unsplash\.com/i.test(clean) || /^\/assets\//i.test(clean)) return true;
+  const base = clean.split('?')[0].split('/').pop()?.toLowerCase() || '';
+  if (!base) return true;
+  if (base.startsWith('screenshot_') || base.startsWith('images__')) return true;
+  return LEGACY_UPGRADED_SIGHTSEEING_BASENAMES.has(base);
+}
+
+export function resolveSightseeingDestinationImageUrl(
+  destinationName = '',
+  masterDestinations: MasterDestination[] = [],
+  pdfCoverPhotos?: PdfCoverPhoto[]
+): string {
+  const primaryCover = findPrimaryCoverForDestination(
+    pdfCoverPhotos,
+    destinationName,
+    masterDestinations
+  );
+  const resolvedPrimary = resolveCrmImageUrl(primaryCover?.imageDataUrl);
+  if (resolvedPrimary && !isLegacyOrLowResSightseeingImage(resolvedPrimary)) {
+    return resolvedPrimary;
+  }
+  const destCanon = canonicalDestinationKey(destinationName);
+  const matchedMaster = destCanon
+    ? masterDestinations.find((d) => {
+        const dCanon = canonicalDestinationKey(d.name);
+        const cCanon = canonicalDestinationKey(d.country);
+        return dCanon === destCanon || (cCanon === destCanon && cCanon !== 'india');
+      })
+    : undefined;
+  const masterCover = resolveCrmImageUrl(
+    matchedMaster?.coverImageUrl || matchedMaster?.imageUrl
+  );
+  if (masterCover && !isLegacyOrLowResSightseeingImage(masterCover)) {
+    return masterCover;
+  }
+  return getDestinationDefaultCoverUrl(destinationName, masterDestinations);
+}
 
 function stableSeedHash(value: string): number {
   let hash = 0;
@@ -63,53 +331,349 @@ function stableSeedHash(value: string): number {
   return hash;
 }
 
+const CUSTOM_SIGHTSEEING_TITLE_PHOTO_RULES: Array<[RegExp, string]> = [
+  [/radhanagar.*sunset|sunset.*radhanagar/i, '/crmimage/sightseeing/andaman-radhanagar-sunset-tour.jpg'],
+  [/radhanagar/i, '/crmimage/ChatGPT_Image_Nov_28__2025__04_56_51_AM_1764286518.png'],
+  [/(water\s*sport|watersport|parasail|jet\s*ski|banana\s*boat|kayak)/i, '/crmimage/sightseeing/andaman-elephant-water-sports.jpg'],
+  [/elephant beach/i, '/crmimage/sightseeing/andaman-elephant-beach-snorkeling.jpg'],
+  [/kala\s*pathar|kalapathar/i, '/crmimage/sightseeing/andaman-kala-pathar-beach.jpg'],
+  [/vijaynagar/i, '/crmimage/sightseeing/andaman-vijaynagar-beach.jpg'],
+  [/bharatpur beach|sitapur beach/i, '/crmimage/sightseeing/andaman-neil-bharatpur-beach.jpg'],
+  [/natural bridge|howrah bridge|neil island(?!.*ferry)/i, '/crmimage/sightseeing/andaman-neil-natural-bridge.jpg'],
+  [/havelock.*neil.*ferry|neil.*havelock.*ferry|makruzz|green ocean|nautika/i, '/crmimage/sightseeing/andaman-havelock-neil-catamaran.jpg'],
+  [/private ferry.*havelock|havelock.*private ferry|transfer to havelock/i, '/crmimage/sightseeing/andaman-havelock-neil-express-ferry.jpg'],
+  [/ross island|netaji subhas/i, '/crmimage/sightseeing/andaman-ross-island-bay.jpg'],
+  [/phoenix bay|haddo|port blair.*harbour/i, '/crmimage/sightseeing/andaman-port-blair-phoenix-harbour.jpg'],
+  [/veer savarkar|port blair.*airport/i, '/crmimage/sightseeing/andaman-port-blair-airport-arrival.jpg'],
+  [/scuba|sea walk|underwater/i, '/crmimage/Scuba_diving_sea_walk_1764286717.png'],
+];
+
+const DESTINATION_SIGHTSEEING_FILE_PREFIXES: Array<[RegExp, string[]]> = [
+  [/andaman/i, ['sightseeing/andaman-']],
+  [/united arab emirates|\buae\b|dubai|abu dhabi|sharjah/i, ['sightseeing/uae-', 'sightseeing/dubai-', 'sightseeing/abu-dhabi-']],
+  [/hong kong/i, ['sightseeing/hk-', 'sightseeing/hong-kong-']],
+  [/macau/i, ['sightseeing/macau-']],
+  [/indonesia|bali/i, ['sightseeing/bali-', 'sightseeing/indonesia-', 'sightseeing/nusa-', 'sightseeing/ubud-']],
+  [/malaysia|kuala lumpur|langkawi|penang|genting/i, ['sightseeing/malaysia-', 'sightseeing/kl-', 'sightseeing/langkawi-', 'sightseeing/penang-']],
+  [/singapore/i, ['sightseeing/singapore-', 'sightseeing/sentosa-', 'sightseeing/marina-']],
+  [/thailand|bangkok|phuket|krabi|samui|pattaya|chiang/i, ['sightseeing/thailand-', 'sightseeing/bangkok-', 'sightseeing/phuket-', 'sightseeing/krabi-', 'sightseeing/pattaya-']],
+  [/vietnam|hanoi|halong|da nang|phu quoc|ho chi minh/i, ['sightseeing/vietnam-', 'sightseeing/hanoi-', 'sightseeing/halong-', 'sightseeing/ho-chi-minh-']],
+  [/mauritius/i, ['sightseeing/mauritius-']],
+  [/kashmir|srinagar|gulmarg|pahalgam|sonamarg/i, ['sightseeing/kashmir-', 'sightseeing/gulmarg-', 'sightseeing/pahalgam-', 'sightseeing/sonamarg-']],
+  [/kazakhstan|almaty|astana/i, ['sightseeing/kazakhstan-', 'sightseeing/almaty-']],
+  [/australia|sydney|melbourne|gold coast|cairns/i, ['sightseeing/australia-', 'sightseeing/sydney-', 'sightseeing/melbourne-', 'sightseeing/cairns-']],
+];
+
+function findDestinationScopedSightseeingUrls(destinationName: string, cityName = ''): string[] {
+  const hay = `${destinationName} ${cityName}`.trim().toLowerCase();
+  if (!hay) return [];
+  const prefixes = new Set<string>();
+  for (const [pattern, list] of DESTINATION_SIGHTSEEING_FILE_PREFIXES) {
+    if (pattern.test(hay)) {
+      list.forEach((p) => prefixes.add(p));
+    }
+  }
+  const destToken = destinationName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const matched: string[] = [];
+  for (const rel of CRM_SIGHTSEEING_IMAGE_FILES) {
+    const low = rel.toLowerCase();
+    if (
+      Array.from(prefixes).some((p) => low.startsWith(p)) ||
+      (destToken.length >= 4 && low.includes(destToken))
+    ) {
+      matched.push(`/crmimage/${rel}`);
+    }
+  }
+  return matched;
+}
+
+function pickNonCollidingCandidate(candidates: string[], excludeUrls?: Set<string>): string {
+  const resolvedList: string[] = [];
+  for (const cand of candidates) {
+    const res = resolveCrmImageUrl(cand) || cand;
+    if (!res || isLegacyOrLowResSightseeingImage(res)) continue;
+    resolvedList.push(res);
+    if (!excludeUrls || !excludeUrls.has(res.toLowerCase())) {
+      return res;
+    }
+  }
+  return resolvedList[0] || '';
+}
+
+function rotatePool<T>(pool: T[], seed: number): T[] {
+  if (pool.length <= 1) return pool;
+  const offset = seed % pool.length;
+  return [...pool.slice(offset), ...pool.slice(0, offset)];
+}
+
 /**
- * Returns crisp curated Unsplash photography matched semantically to the sightseeing/transfer
- * activity title, city, and destination for both Master UI thumbnails and 156px PDF day photos.
+ * Returns crisp local HD photography matched semantically to the sightseeing/transfer
+ * activity or its exact destination HD cover image (zero external Unsplash links or clones).
  */
 export function getSightseeingPhoto(
   title = '',
   cityName = '',
-  destinationName = ''
+  destinationName = '',
+  explicitDestinationImageUrl?: string,
+  excludeUrls?: Set<string>
 ): string {
+  const resolvedDestCover =
+    resolveCrmImageUrl(explicitDestinationImageUrl) ||
+    (destinationName ? resolveSightseeingDestinationImageUrl(destinationName) : '');
+  const titleLower = String(title || '').toLowerCase();
   const combined = `${title} ${cityName} ${destinationName}`.toLowerCase();
   const seed = stableSeedHash(`${title}|${cityName}|${destinationName}`);
+  const candidates: string[] = [];
 
-  if (/(desert safari|dunes|sam dunes|wahiba|inland sea|camel)/i.test(combined)) {
-    const pool = SIGHTSEEING_PHOTO_POOLS.desertSkyline;
-    return pool[seed % pool.length];
+  for (const [pattern, url] of CUSTOM_SIGHTSEEING_TITLE_PHOTO_RULES) {
+    if (pattern.test(titleLower) || pattern.test(combined)) {
+      candidates.push(url);
+    }
   }
-  if (/(safari|wildlife|elephant|tiger|zoo|aquarium|marine park|dolphin|waterfall|falls|forest|nature reserve|sanctuary|bird park|botanical)/i.test(combined)) {
-    const pool = SIGHTSEEING_PHOTO_POOLS.wildlifeSafariWaterfall;
-    return pool[seed % pool.length];
+
+  if (/(desert safari|sam dunes|wahiba|inland sea)/i.test(combined)) {
+    candidates.push(...rotatePool(SIGHTSEEING_PHOTO_POOLS.desertSkyline, seed));
+  }
+  if (/(disposal|coach|bus transfer|hotel to airport|drop to airport|to .*airport|airport drop|transfer|pickup|pick up|drop|drive to|hotel to)/i.test(combined)) {
+    candidates.push(...findDestinationScopedSightseeingUrls(destinationName, cityName));
+    candidates.push(...rotatePool(SIGHTSEEING_PHOTO_POOLS.transferDrive, seed));
+  } else {
+    candidates.push(...findDestinationScopedSightseeingUrls(destinationName, cityName));
+  }
+
+  if (resolvedDestCover && !excludeUrls?.has(resolvedDestCover.toLowerCase())) {
+    candidates.push(resolvedDestCover);
+  }
+
+  if (/(safari|wildlife|elephant|tiger|zoo|aquarium|marine park|dolphin|waterfall|falls|sanctuary|bird park)/i.test(combined)) {
+    candidates.push(...rotatePool(SIGHTSEEING_PHOTO_POOLS.wildlifeSafariWaterfall, seed));
   }
   if (/(beach|island|ferry|snorkel|snorkell|scuba|sea walk|speedboat|boat|cruise|harbour|reef|diving|ocean|kayak|lagoon|watersport|banana boat)/i.test(combined)) {
-    const pool = SIGHTSEEING_PHOTO_POOLS.beachIslandFerry;
-    return pool[seed % pool.length];
+    candidates.push(...rotatePool(SIGHTSEEING_PHOTO_POOLS.beachIslandFerry, seed));
   }
   if (/(mountain|valley|snow|gondola|peak|canyon|glacier|solang|atal|gulmarg|pahalgam|sonamarg|kufri|manali|shimla|gangtok|darjeeling|lachung|mussoorie|nainital|munnar|tea|volcano|batur|kintamani|highland|lake|caves|charyn|shymbulak|table mountain)/i.test(combined)) {
-    const pool = SIGHTSEEING_PHOTO_POOLS.mountainValleySnow;
-    return pool[seed % pool.length];
+    candidates.push(...rotatePool(SIGHTSEEING_PHOTO_POOLS.mountainValleySnow, seed));
   }
-  if (/(disposal)/i.test(combined)) {
-    return '/crmimage/Disposal_vehicle_1764075386.png';
+  candidates.push(...rotatePool(SIGHTSEEING_PHOTO_POOLS.templeCulturalCity, seed));
+  if (resolvedDestCover) {
+    candidates.push(resolvedDestCover);
   }
-  if (/(coach|bus transfer)/i.test(combined)) {
-    return '/crmimage/Coach_transfer_1766211033.png';
+
+  const picked = pickNonCollidingCandidate(candidates, excludeUrls);
+  if (picked && (!excludeUrls || !excludeUrls.has(picked.toLowerCase()))) {
+    return picked;
   }
-  if (/(hotel to airport|drop to airport|to .*airport|departure)/i.test(combined)) {
-    return '/crmimage/Drop_to_Airport_1764075589.png';
+
+  if (CRM_SIGHTSEEING_IMAGE_FILES.length > 0 && excludeUrls) {
+    const startIdx = seed % CRM_SIGHTSEEING_IMAGE_FILES.length;
+    for (let i = 0; i < CRM_SIGHTSEEING_IMAGE_FILES.length; i += 1) {
+      const url = `/crmimage/${CRM_SIGHTSEEING_IMAGE_FILES[(startIdx + i) % CRM_SIGHTSEEING_IMAGE_FILES.length]}`;
+      if (!isLegacyOrLowResSightseeingImage(url) && !excludeUrls.has(url.toLowerCase())) {
+        return url;
+      }
+    }
   }
-  if (/(transfer|airport|pickup|pick up|drop|drive to|hotel to)/i.test(combined)) {
-    const pool = SIGHTSEEING_PHOTO_POOLS.transferDrive;
-    return pool[seed % pool.length];
+
+  return picked || resolvedDestCover || '/crmimage/sightseeing/jaipur-hawa-mahal.jpg';
+}
+
+export interface ResolveItineraryActivityPhotoOptions {
+  activityName?: string;
+  dayTitle?: string;
+  city?: string;
+  destination?: string;
+  explicitImageUrl?: string;
+  masterSightseeing?: MasterSightseeingItem[];
+  masterDestinations?: MasterDestination[];
+  pdfCoverPhotos?: PdfCoverPhoto[];
+  fallbackDestinationImageUrl?: string;
+  excludeUrls?: Set<string>;
+}
+
+const DESTINATION_KEYS_BY_COVER_URL = (() => {
+  const map = new Map<string, Set<string>>();
+  for (const [key, rawUrl] of Object.entries(CRM_DESTINATION_LOCAL_IMAGES)) {
+    const low = String(rawUrl || '').trim().toLowerCase();
+    if (!low) continue;
+    if (!map.has(low)) map.set(low, new Set<string>());
+    map.get(low)!.add(key.toLowerCase());
+    map.get(low)!.add(canonicalDestinationKey(key));
   }
-  if (/(temple|mosque|mandir|church|fort|palace|museum|ancient town|cultural|market|bazaar|burj|tower|skypark|gardens by the bay|disneyland|universal|sentosa|ganga aarti|city tour)/i.test(combined)) {
-    const pool = SIGHTSEEING_PHOTO_POOLS.templeCulturalCity;
-    return pool[seed % pool.length];
+  return map;
+})();
+
+function isPhotoMismatchedForDestination(
+  url: string,
+  activityName: string,
+  dayTitle: string,
+  city: string,
+  destination: string,
+  exactDestCover: string
+): boolean {
+  const cleanUrl = String(url || '').trim().toLowerCase();
+  if (!cleanUrl || isLegacyOrLowResSightseeingImage(cleanUrl)) return true;
+  if (exactDestCover && cleanUrl === exactDestCover.toLowerCase()) return false;
+  const coverDestKeys = DESTINATION_KEYS_BY_COVER_URL.get(cleanUrl);
+  if (!coverDestKeys || coverDestKeys.size === 0) return false;
+  const hay = `${destination} ${city} ${dayTitle} ${activityName}`.toLowerCase();
+  for (const destKey of coverDestKeys) {
+    if (destKey && hay.includes(destKey)) return false;
   }
-  const pool = SIGHTSEEING_PHOTO_POOLS.templeCulturalCity;
-  return pool[seed % pool.length];
+  return true;
+}
+
+/**
+ * Resolves a crystal-clear HD circular day or activity photo using Priority Chain:
+ * 1. Explicit valid day/sightseeing HD photo matching the destination/activity.
+ * 2. Exact selected destination's HD photo (matching day city/destination or quotation destination).
+ * 3. Deterministic semantic/fallback HD photography.
+ */
+export function resolveItineraryActivityPhoto(
+  options: ResolveItineraryActivityPhotoOptions
+): string {
+  const {
+    activityName = '',
+    dayTitle = '',
+    city = '',
+    destination = '',
+    explicitImageUrl,
+    masterSightseeing = [],
+    masterDestinations = [],
+    pdfCoverPhotos,
+    fallbackDestinationImageUrl,
+    excludeUrls,
+  } = options;
+
+  const cleanCity = cleanSightseeingCity(city);
+  const cleanDest = String(destination || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const resolvedFallbackDest = resolveCrmImageUrl(fallbackDestinationImageUrl);
+  const exactDestCover =
+    (resolvedFallbackDest && !isLegacyOrLowResSightseeingImage(resolvedFallbackDest)
+      ? resolvedFallbackDest
+      : '') ||
+    resolveSightseeingDestinationImageUrl(
+      cleanDest || cleanCity,
+      masterDestinations,
+      pdfCoverPhotos
+    );
+
+  const resolvedExplicit = resolveCrmImageUrl(explicitImageUrl);
+  if (isUserUploadedSightseeingImage(resolvedExplicit)) {
+    return resolvedExplicit!;
+  }
+
+  const actToken = normalizeLocationToken(cleanSightseeingTitle(activityName));
+  const dayToken = normalizeLocationToken(cleanSightseeingTitle(dayTitle));
+
+  const matchesActivityToken = (item: MasterSightseeingItem): boolean => {
+    const itemToken = normalizeLocationToken(cleanSightseeingTitle(item.title));
+    if (!itemToken || !actToken) return false;
+    return itemToken === actToken || (actToken.length >= 8 && itemToken.includes(actToken));
+  };
+
+  const matchesDayToken = (item: MasterSightseeingItem): boolean => {
+    const itemToken = normalizeLocationToken(cleanSightseeingTitle(item.title));
+    if (!itemToken || !dayToken) return false;
+    return itemToken.length >= 6 && dayToken.includes(itemToken);
+  };
+
+  let matchedActivity: MasterSightseeingItem | undefined;
+  if (masterSightseeing.length > 0 && actToken) {
+    if (cleanCity) {
+      matchedActivity = masterSightseeing.find(
+        (item) =>
+          matchesHotelCity(item.city, cleanCity) &&
+          (!cleanDest || matchesHotelDestination(item.destination, cleanDest)) &&
+          matchesActivityToken(item)
+      );
+    }
+    if (!matchedActivity && cleanDest) {
+      matchedActivity = masterSightseeing.find(
+        (item) =>
+          matchesHotelDestination(item.destination, cleanDest) &&
+          matchesActivityToken(item)
+      );
+    }
+    if (!matchedActivity && actToken.length >= 8) {
+      matchedActivity = masterSightseeing.find(
+        (item) => normalizeLocationToken(cleanSightseeingTitle(item.title)) === actToken
+      );
+    }
+  }
+  if (!matchedActivity && masterSightseeing.length > 0 && dayToken) {
+    if (cleanCity) {
+      matchedActivity = masterSightseeing.find(
+        (item) =>
+          matchesHotelCity(item.city, cleanCity) &&
+          (!cleanDest || matchesHotelDestination(item.destination, cleanDest)) &&
+          matchesDayToken(item)
+      );
+    }
+    if (!matchedActivity && cleanDest) {
+      matchedActivity = masterSightseeing.find(
+        (item) =>
+          matchesHotelDestination(item.destination, cleanDest) &&
+          matchesDayToken(item)
+      );
+    }
+  }
+
+  // Priority 1a: Valid explicit day/sightseeing HD image matching this destination/activity
+  if (
+    resolvedExplicit &&
+    !isLegacyOrLowResSightseeingImage(explicitImageUrl) &&
+    !isPhotoMismatchedForDestination(
+      resolvedExplicit,
+      activityName,
+      dayTitle,
+      cleanCity,
+      cleanDest,
+      exactDestCover
+    ) &&
+    resolvedExplicit.toLowerCase() !== exactDestCover.toLowerCase()
+  ) {
+    return resolvedExplicit;
+  }
+
+  // Priority 1b: Matched authoritative sightseeing activity HD photo
+  if (matchedActivity) {
+    const matchedUrl = resolveCrmImageUrl(matchedActivity.imageUrl);
+    if (matchedUrl && !isLegacyOrLowResSightseeingImage(matchedUrl)) {
+      return matchedUrl;
+    }
+  }
+
+  // Priority 1c: Landmark/activity keyword rules for custom sightseeing titles
+  const titleCombined = `${activityName} ${dayTitle}`.toLowerCase();
+  for (const [pattern, ruleUrl] of CUSTOM_SIGHTSEEING_TITLE_PHOTO_RULES) {
+    if (pattern.test(titleCombined)) {
+      const resolvedRule = resolveCrmImageUrl(ruleUrl) || ruleUrl;
+      if (!excludeUrls || !excludeUrls.has(resolvedRule.toLowerCase())) {
+        return resolvedRule;
+      }
+    }
+  }
+
+  // Priority 2: Exact selected destination's verified HD photo
+  if (exactDestCover && (!excludeUrls || !excludeUrls.has(exactDestCover.toLowerCase()))) {
+    return exactDestCover;
+  }
+
+  const semantic = getSightseeingPhoto(
+    activityName || dayTitle,
+    cleanCity,
+    cleanDest,
+    exactDestCover,
+    excludeUrls
+  );
+  return semantic || exactDestCover;
 }
 
 export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
@@ -124,7 +688,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Pvt_feery_1764286458.png"
+    "imageUrl": "/crmimage/Pvt_feery_1764286458.png",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 194,
@@ -137,7 +702,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/unnamed_1763449211.jpg"
+    "imageUrl": "/crmimage/sightseeing/andaman-elephant-beach-snorkeling.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 281,
@@ -150,7 +716,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ChatGPT_Image_Nov_28__2025__04_56_51_AM_1764286518.png"
+    "imageUrl": "/crmimage/ChatGPT_Image_Nov_28__2025__04_56_51_AM_1764286518.png",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 406,
@@ -163,7 +730,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-28 05:08:37",
-    "imageUrl": "/crmimage/Scuba_diving_sea_walk_1764286717.png"
+    "imageUrl": "/crmimage/Scuba_diving_sea_walk_1764286717.png",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 407,
@@ -176,7 +744,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-28 05:27:27",
-    "imageUrl": "/crmimage/ChatGPT_Image_Nov_28__2025__04_56_51_AM_1764288522.png"
+    "imageUrl": "/crmimage/sightseeing/andaman-kala-pathar-beach.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 195,
@@ -189,7 +758,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Pvt_feery_1764288499.png"
+    "imageUrl": "/crmimage/sightseeing/andaman-havelock-neil-catamaran.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 196,
@@ -202,7 +772,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Neil_Island_1791891450.jpg"
+    "imageUrl": "/crmimage/sightseeing/andaman-neil-natural-bridge.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 108,
@@ -215,7 +786,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791891532.jpg"
+    "imageUrl": "/crmimage/sightseeing/andaman-port-blair-airport-arrival.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 109,
@@ -228,7 +800,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/155d829e-4960-4af8-a6ba-ec214cd983ed_1764285848.png"
+    "imageUrl": "/crmimage/155d829e-4960-4af8-a6ba-ec214cd983ed_1764285848.png",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 133,
@@ -241,7 +814,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ChatGPT_Image_Nov_28__2025__04_56_51_AM_1764286076.png"
+    "imageUrl": "/crmimage/sightseeing/andaman-vijaynagar-beach.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 113,
@@ -254,7 +828,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ferry_Boat_1791891776.jpg"
+    "imageUrl": "/crmimage/sightseeing/andaman-havelock-neil-express-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 134,
@@ -267,7 +842,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Neil_Island_1791891994.jpg"
+    "imageUrl": "/crmimage/sightseeing/andaman-neil-bharatpur-beach.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 135,
@@ -280,7 +856,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Pvt_feery_1764288821.png"
+    "imageUrl": "/crmimage/sightseeing/andaman-ross-island-bay.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 110,
@@ -293,7 +870,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ferry_Boat_1791892242.jpg"
+    "imageUrl": "/crmimage/sightseeing/andaman-port-blair-phoenix-harbour.jpg",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 405,
@@ -306,7 +884,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-28 04:41:21",
-    "imageUrl": "/crmimage/ChatGPT_Image_Nov_28__2025__04_44_03_AM_1764285263.png"
+    "imageUrl": "/crmimage/ChatGPT_Image_Nov_28__2025__04_44_03_AM_1764285263.png",
+    "destinationImageUrl": "/crmimage/covers/andaman-island.jpg"
   },
   {
     "id": 685,
@@ -319,7 +898,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 12:37:05",
-    "imageUrl": "/crmimage/Screenshot_2026-11-12_123630_1794467225.png"
+    "imageUrl": "/crmimage/sightseeing/kamakhya-temple-guwahati.jpg",
+    "destinationImageUrl": "/crmimage/covers/assam.jpg"
   },
   {
     "id": 691,
@@ -332,7 +912,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 13:22:55",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/guwahati-brahmaputra.jpg",
+    "destinationImageUrl": "/crmimage/covers/assam.jpg"
   },
   {
     "id": 686,
@@ -345,7 +926,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 12:50:21",
-    "imageUrl": "/crmimage/Screenshot_2026-11-12_124959_1794468021.png"
+    "imageUrl": "/crmimage/sightseeing/assam-tea-estate.jpg",
+    "destinationImageUrl": "/crmimage/covers/assam.jpg"
   },
   {
     "id": 687,
@@ -358,7 +940,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 12:58:21",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/kaziranga-rhino-safari.jpg",
+    "destinationImageUrl": "/crmimage/covers/assam.jpg"
   },
   {
     "id": 149,
@@ -371,7 +954,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791892439.jpg"
+    "imageUrl": "/crmimage/sightseeing/azerbaijan-baku-airport-arrival.jpg",
+    "destinationImageUrl": "/crmimage/Baku_City_1791893334.jpg"
   },
   {
     "id": 151,
@@ -384,7 +968,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Gobustan_Rock_Art_Museum_1791892747.jpg"
+    "imageUrl": "/crmimage/Gobustan_Rock_Art_Museum_1791892747.jpg",
+    "destinationImageUrl": "/crmimage/Baku_City_1791893334.jpg"
   },
   {
     "id": 152,
@@ -397,7 +982,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 12,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Gabala_City_1791892999.jpg"
+    "imageUrl": "/crmimage/sightseeing/gabala-caucasus.jpg",
+    "destinationImageUrl": "/crmimage/Baku_City_1791893334.jpg"
   },
   {
     "id": 153,
@@ -410,7 +996,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ateshgah_Fire_Temple_1791893130.jpg"
+    "imageUrl": "/crmimage/Ateshgah_Fire_Temple_1791893130.jpg",
+    "destinationImageUrl": "/crmimage/Baku_City_1791893334.jpg"
   },
   {
     "id": 150,
@@ -423,7 +1010,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "02:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791893206.jpg"
+    "imageUrl": "/crmimage/sightseeing/azerbaijan-baku-flame-towers-drop.jpg",
+    "destinationImageUrl": "/crmimage/Baku_City_1791893334.jpg"
   },
   {
     "id": 176,
@@ -436,7 +1024,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Baku_City_1791893334.jpg"
+    "imageUrl": "/crmimage/Baku_City_1791893334.jpg",
+    "destinationImageUrl": "/crmimage/Baku_City_1791893334.jpg"
   },
   {
     "id": 197,
@@ -449,7 +1038,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/north-goa-calangute.jpg",
+    "destinationImageUrl": "/crmimage/covers/goa.jpg"
   },
   {
     "id": 198,
@@ -462,7 +1052,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/fort-aguada-goa.jpg",
+    "destinationImageUrl": "/crmimage/covers/goa.jpg"
   },
   {
     "id": 199,
@@ -475,7 +1066,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/south-goa-palolem.jpg",
+    "destinationImageUrl": "/crmimage/covers/goa.jpg"
   },
   {
     "id": 200,
@@ -488,7 +1080,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/goa-chapora-coast.jpg",
+    "destinationImageUrl": "/crmimage/covers/goa.jpg"
   },
   {
     "id": 341,
@@ -501,7 +1094,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-27 12:00:11",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/manikaran-parvati.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 343,
@@ -514,7 +1108,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6.99,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-27 12:07:40",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/atal-tunnel-solang.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 694,
@@ -527,7 +1122,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:16:09",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/manali-beas-river.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 695,
@@ -540,7 +1136,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:19:12",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/hadimba-temple-manali.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 696,
@@ -553,7 +1150,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:20:48",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/solang-valley-manali.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 697,
@@ -566,7 +1164,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:22:51",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/kullu-valley-himachal.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 698,
@@ -579,7 +1178,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:24:36",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/manali-himalayan-peaks.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 699,
@@ -592,7 +1192,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:49:20",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/kasol-parvati-river.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 701,
@@ -605,7 +1206,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:52:47",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/shimla-pine-hills.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 702,
@@ -618,7 +1220,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:54:48",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/shimla-kufri-ridge.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 703,
@@ -631,7 +1234,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 15:56:22",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/shimla-chandigarh-view.jpg",
+    "destinationImageUrl": "/crmimage/covers/himachal.jpg"
   },
   {
     "id": 259,
@@ -644,7 +1248,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791893438.jpg"
+    "imageUrl": "/crmimage/sightseeing/hk-international-airport-transfer.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 260,
@@ -657,7 +1262,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hong_Kong_City_1791893555.jpg"
+    "imageUrl": "/crmimage/sightseeing/hong-kong-victoria-peak.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 262,
@@ -670,7 +1276,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hong_Kong_Disneyland_1764731181.png"
+    "imageUrl": "/crmimage/Hong_Kong_Disneyland_1764731181.png",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 261,
@@ -683,7 +1290,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ngong_Ping_Village_1791893780.jpg"
+    "imageUrl": "/crmimage/sightseeing/ngong-ping-big-buddha.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 263,
@@ -696,7 +1304,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Shenzhen_City_1791894154.jpg"
+    "imageUrl": "/crmimage/Shenzhen_City_1791894154.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 264,
@@ -709,7 +1318,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ocean_Park_Tour_1791894240.jpg"
+    "imageUrl": "/crmimage/Ocean_Park_Tour_1791894240.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 265,
@@ -722,7 +1332,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Wild_Life_Park_Shenzhen_1791894346.jpg"
+    "imageUrl": "/crmimage/Wild_Life_Park_Shenzhen_1791894346.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 266,
@@ -735,7 +1346,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Legoland_1791894588.jpg"
+    "imageUrl": "/crmimage/sightseeing/hong-kong-theme-park.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 267,
@@ -748,7 +1360,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "04:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hong_Kong_City_1791894871.jpg"
+    "imageUrl": "/crmimage/sightseeing/symphony-of-lights-hk.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 415,
@@ -761,7 +1374,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 11:41:23",
-    "imageUrl": "/crmimage/Ferry_Boat_1791894935.jpg"
+    "imageUrl": "/crmimage/sightseeing/hk-macau-turbojet-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 416,
@@ -774,7 +1388,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 11:42:29",
-    "imageUrl": "/crmimage/hotel_transfer_1791894993.jpg"
+    "imageUrl": "/crmimage/sightseeing/hk-central-ferry-pier.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 414,
@@ -787,7 +1402,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 11:35:23",
-    "imageUrl": "/crmimage/hotel_transfer_1791953706.jpg"
+    "imageUrl": "/crmimage/sightseeing/hk-macau-zhuhai-bridge.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 268,
@@ -800,7 +1416,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ferry_Boat_1791953141.jpg"
+    "imageUrl": "/crmimage/sightseeing/macau-outer-harbour-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 269,
@@ -813,7 +1430,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "05:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Macau_1791953307.jpg"
+    "imageUrl": "/crmimage/sightseeing/macau-cotai-evening.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 271,
@@ -826,7 +1444,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ferry_Boat_1791953544.jpg"
+    "imageUrl": "/crmimage/sightseeing/macau-airport-departure-bridge.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 270,
@@ -839,7 +1458,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Macau_1791953390.jpg"
+    "imageUrl": "/crmimage/sightseeing/macau-ruins-st-paul.jpg",
+    "destinationImageUrl": "/crmimage/covers/hong-kong.jpg"
   },
   {
     "id": 1,
@@ -852,7 +1472,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791882591.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-ngurah-rai-airport-arrival.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 76,
@@ -865,7 +1486,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Garuda_Wisnu_Kencana__GWK__Cultural_1765600137.png"
+    "imageUrl": "/crmimage/Garuda_Wisnu_Kencana__GWK__Cultural_1765600137.png",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 23,
@@ -878,7 +1500,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Nusa_1765600862.png"
+    "imageUrl": "/crmimage/Nusa_1765600862.png",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 73,
@@ -891,7 +1514,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bali_ATV_Kuber_Tandem_Adventure_1791885101.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-atv-adventure.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 24,
@@ -904,7 +1528,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Tanah_Lot_Temple_Tour_sun_set_1765599966.png"
+    "imageUrl": "/crmimage/Tanah_Lot_Temple_Tour_sun_set_1765599966.png",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 4,
@@ -917,7 +1542,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Aloha_Swing_1791883471.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-swing-tegalalang.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 383,
@@ -930,7 +1556,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4.01,
     "startTime": "06:39 AM",
     "createdAt": "2025-11-18 03:37:58",
-    "imageUrl": "/crmimage/Jungle_Swing_1791887528.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-jungle-swing.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 62,
@@ -943,7 +1570,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Sunset_Tour_With_Uluwatu_Temple_1765601066.png"
+    "imageUrl": "/crmimage/sightseeing/uluwatu-temple-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 141,
@@ -956,7 +1584,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "06:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Uluwatu_Temple_in_Bali_1791886058.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-kecak-dance.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 650,
@@ -969,7 +1598,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-08-04 13:43:08",
-    "imageUrl": "/crmimage/Ayung_River_1791888287.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-ayung-rafting.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 115,
@@ -982,7 +1612,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/East_Bali_1791885657.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-tukad-cepung.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 27,
@@ -995,7 +1626,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Banana_Boat_Ride_1791883903.jpg"
+    "imageUrl": "/crmimage/Water_Sports_1765599646.png",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 75,
@@ -1008,7 +1640,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Lempuyang_Temple_1791884916.jpg"
+    "imageUrl": "/crmimage/sightseeing/lempuyang-temple-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 331,
@@ -1021,7 +1654,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:29 AM",
     "createdAt": "2025-10-14 13:46:58",
-    "imageUrl": "/crmimage/Danu_Bratan_Temple_1791887183.jpg"
+    "imageUrl": "/crmimage/sightseeing/ulun-danu-bratan-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 2,
@@ -1034,7 +1668,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/2da8d4bf-7020-47f3-80f5-5fd3f242adad_1765599277.png"
+    "imageUrl": "/crmimage/2da8d4bf-7020-47f3-80f5-5fd3f242adad_1765599277.png",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 74,
@@ -1047,7 +1682,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bali_Zoo_1791884256.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-zoo-elephants.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 44,
@@ -1060,7 +1696,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791884550.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-ubud-scenic-hotel-transfer.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 65,
@@ -1073,7 +1710,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "06:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/candle_night_dinner_1791885456.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-candlelight-dinner.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 332,
@@ -1086,7 +1724,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "03:30 PM",
     "createdAt": "2025-10-14 14:17:24",
-    "imageUrl": "/crmimage/East_Bali_1791887389.jpg"
+    "imageUrl": "/crmimage/sightseeing/tirta-gangga-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 648,
@@ -1099,7 +1738,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2.5,
     "startTime": "09:00 PM",
     "createdAt": "2026-08-04 13:37:05",
-    "imageUrl": "/crmimage/Finns_Beach_Club_Visit_1791887958.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-canggu-beach-club.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 628,
@@ -1112,7 +1752,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-07-08 17:03:25",
-    "imageUrl": "/crmimage/Tirta_Empul_1791887821.jpg"
+    "imageUrl": "/crmimage/sightseeing/tirta-empul-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 63,
@@ -1125,7 +1766,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Padang_Padang_Beach_1791883672.jpg"
+    "imageUrl": "/crmimage/sightseeing/pandawa-beach-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 3,
@@ -1138,7 +1780,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ChatGPT_Image_Dec_13__2025__09_46_58_AM_1765599440.png"
+    "imageUrl": "/crmimage/sightseeing/bali-bedugul-lake-highlands.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 66,
@@ -1151,7 +1794,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "06:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bali_Dining_1791884811.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-sunset-cruise.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 28,
@@ -1164,7 +1808,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Alas_Harum_Bali_1791884470.jpg"
+    "imageUrl": "/crmimage/sightseeing/alas-harum-rice-terrace.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 29,
@@ -1177,7 +1822,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "06:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/candle_night_dinner_1791887014.jpg"
+    "imageUrl": "/crmimage/sightseeing/jimbaran-beach-dinner.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 26,
@@ -1190,7 +1836,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "02:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Mount_Batur_Sunrise_Trekking_1791884366.jpg"
+    "imageUrl": "/crmimage/sightseeing/mount-batur-sunrise.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 64,
@@ -1203,7 +1850,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Mount_Agung_1791885308.jpg"
+    "imageUrl": "/crmimage/sightseeing/mount-agung-bali.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 202,
@@ -1216,7 +1864,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ubud_Village_1791886428.jpg"
+    "imageUrl": "/crmimage/sightseeing/ubud-royal-palace.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 215,
@@ -1229,7 +1878,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Marine_Park_in_Gianyar__Bali_1791886581.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-safari-marine.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 305,
@@ -1242,7 +1892,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bali_Massage_1791886901.jpg"
+    "imageUrl": "/crmimage/sightseeing/balinese-massage-spa.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 388,
@@ -1255,7 +1906,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-11-20 08:15:34",
-    "imageUrl": "/crmimage/Cidomo_transfer_pc_1793692191.png"
+    "imageUrl": "/crmimage/Cidomo_transfer_pc_1793692191.png",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 649,
@@ -1268,7 +1920,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-08-04 13:37:54",
-    "imageUrl": "/crmimage/Bali_Massage_1791888154.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-wellness-retreat.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 5,
@@ -1281,7 +1934,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791888365.jpg"
+    "imageUrl": "/crmimage/sightseeing/bali-sunset-coastal-departure.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 655,
@@ -1294,7 +1948,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-09-07 13:53:11",
-    "imageUrl": "/crmimage/Diamond_Beach_1791888451.jpg"
+    "imageUrl": "/crmimage/sightseeing/diamond-beach-nusa-penida.jpg",
+    "destinationImageUrl": "/crmimage/covers/indonesia.jpg"
   },
   {
     "id": 272,
@@ -1307,7 +1962,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/coorg-coffee-estates.jpg",
+    "destinationImageUrl": "/crmimage/covers/karnataka.jpg"
   },
   {
     "id": 273,
@@ -1320,7 +1976,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/coorg-rajas-seat.jpg",
+    "destinationImageUrl": "/crmimage/covers/karnataka.jpg"
   },
   {
     "id": 274,
@@ -1333,7 +1990,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/iruppu-falls-coorg.jpg",
+    "destinationImageUrl": "/crmimage/covers/karnataka.jpg"
   },
   {
     "id": 275,
@@ -1346,7 +2004,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/namdroling-monastery-coorg.jpg",
+    "destinationImageUrl": "/crmimage/covers/karnataka.jpg"
   },
   {
     "id": 666,
@@ -1359,7 +2018,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-19 12:08:06",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/mysore-palace-karnataka.jpg",
+    "destinationImageUrl": "/crmimage/covers/karnataka.jpg"
   },
   {
     "id": 162,
@@ -1372,7 +2032,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-gulmarg-pine-road.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 235,
@@ -1385,7 +2046,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/gulmarg-snow-meadows.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 610,
@@ -1398,7 +2060,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "10:00 AM",
     "createdAt": "2026-05-08 16:18:54",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/kashmir-chinar-autumn.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 705,
@@ -1411,7 +2074,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "09:00 AM",
     "createdAt": "2026-11-12 23:07:29",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-pahalgam-lidder.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 161,
@@ -1424,7 +2088,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Betaab_Valley__Aru_Valley__and_Chandanwari_1794501177.png"
+    "imageUrl": "/crmimage/Betaab_Valley__Aru_Valley__and_Chandanwari_1794501177.png",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 160,
@@ -1437,7 +2102,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/pahalgam-srinagar-valley.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 704,
@@ -1450,7 +2116,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 18:26:27",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/pahalgam-mountain-river.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 159,
@@ -1463,7 +2130,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-dal-lake-shikara.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 237,
@@ -1476,7 +2144,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-shalimar-bagh.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 647,
@@ -1489,7 +2158,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2026-07-28 13:23:18",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sonamarg-thajiwas.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 163,
@@ -1502,7 +2172,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Betaab_Valley__Aru_Valley__and_Chandanwari_1794501194.png"
+    "imageUrl": "/crmimage/sightseeing/kashmir-aru-valley-pahalgam.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 236,
@@ -1515,7 +2186,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/gulmarg-apharwat-peak.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 238,
@@ -1528,7 +2200,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/doodhpathri-kashmir.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 239,
@@ -1541,7 +2214,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/yusmarg-kashmir.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 164,
@@ -1554,7 +2228,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-nigeen-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 612,
@@ -1567,7 +2242,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-05-08 16:22:17",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-boulevard-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 608,
@@ -1580,7 +2256,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-05-08 16:16:08",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-houseboats-morning.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 611,
@@ -1593,7 +2270,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-05-08 16:20:36",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/pari-mahal-srinagar.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 609,
@@ -1606,7 +2284,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-05-08 16:17:57",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/srinagar-gulmarg-slopes.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 727,
@@ -1619,7 +2298,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-25 13:15:16",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/gulmarg-gondola.jpg",
+    "destinationImageUrl": "/crmimage/covers/kashmir.jpg"
   },
   {
     "id": 711,
@@ -1632,7 +2312,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.25,
     "startTime": null,
     "createdAt": "2026-11-17 16:48:38",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.48______PM_1794914318.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.48______PM_1794914318.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 712,
@@ -1645,7 +2326,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": null,
     "createdAt": "2026-11-17 16:51:36",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.51______PM_1794914496.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.51______PM_1794914496.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 713,
@@ -1658,7 +2340,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": null,
     "createdAt": "2026-11-17 16:54:59",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.54______PM_1794914699.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.54______PM_1794914699.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 714,
@@ -1671,7 +2354,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": null,
     "createdAt": "2026-11-17 16:59:02",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.58______PM_1794914942.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_4.58______PM_1794914942.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 715,
@@ -1684,7 +2368,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": null,
     "createdAt": "2026-11-17 17:06:01",
-    "imageUrl": "/crmimage/Image_17-11-26_at_5.04______PM_1794915361.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_5.04______PM_1794915361.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 716,
@@ -1697,7 +2382,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": null,
     "createdAt": "2026-11-17 17:09:08",
-    "imageUrl": "/crmimage/Image_17-11-26_at_5.08______PM_1794915548.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_5.08______PM_1794915548.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 717,
@@ -1710,7 +2396,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": null,
     "createdAt": "2026-11-17 17:11:34",
-    "imageUrl": "/crmimage/Image_17-11-26_at_5.10______PM_1794915694.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_5.10______PM_1794915694.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 718,
@@ -1723,7 +2410,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-17 17:12:34",
-    "imageUrl": "/crmimage/Image_17-11-26_at_5.12______PM_1794915754.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_5.12______PM_1794915754.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 719,
@@ -1736,7 +2424,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": null,
     "createdAt": "2026-11-17 17:20:25",
-    "imageUrl": "/crmimage/Image_17-11-26_at_5.20______PM_1794916225.png"
+    "imageUrl": "/crmimage/Image_17-11-26_at_5.20______PM_1794916225.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 721,
@@ -1749,7 +2438,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": null,
     "createdAt": "2026-11-21 10:36:58",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.48______PM_1795237618.png"
+    "imageUrl": "/crmimage/sightseeing/kazakhstan-saty-steppe-drive.jpg",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 722,
@@ -1762,7 +2452,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": null,
     "createdAt": "2026-11-21 10:39:21",
-    "imageUrl": "/crmimage/Image_21-11-26_at_10.39______AM_1795237761.png"
+    "imageUrl": "/crmimage/Image_21-11-26_at_10.39______AM_1795237761.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 723,
@@ -1775,7 +2466,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": null,
     "createdAt": "2026-11-21 10:40:43",
-    "imageUrl": "/crmimage/Image_17-11-26_at_5.20______PM_1795237843.png"
+    "imageUrl": "/crmimage/sightseeing/kazakhstan-kolsai-lower-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 724,
@@ -1788,7 +2480,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-21 10:42:13",
-    "imageUrl": "/crmimage/Image_21-11-26_at_10.41______AM_1795237933.png"
+    "imageUrl": "/crmimage/Image_21-11-26_at_10.41______AM_1795237933.png",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 725,
@@ -1801,7 +2494,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-21 10:43:35",
-    "imageUrl": "/crmimage/Image_17-11-26_at_4.54______PM_1795238015.png"
+    "imageUrl": "/crmimage/sightseeing/kazakhstan-saty-village-yurts.jpg",
+    "destinationImageUrl": "/crmimage/covers/kazakhstan.jpg"
   },
   {
     "id": 12,
@@ -1814,7 +2508,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/munnar-alleppey-ghats.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 317,
@@ -1827,7 +2522,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/alleppey-vembanad-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 318,
@@ -1840,7 +2536,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/alleppey-houseboat.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 10,
@@ -1853,7 +2550,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/athirappilly-falls-kerala.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 11,
@@ -1866,7 +2564,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/munnar-tea-gardens.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 157,
@@ -1879,7 +2578,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/mattupetty-dam-munnar.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 315,
@@ -1892,7 +2592,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/idukki-thekkady-hills.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 158,
@@ -1905,7 +2606,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/fort-kochi-fishing-nets.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 316,
@@ -1918,11 +2620,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/thekkady-periyar-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 676,
-    "title": "BANGALORE TO WAYANAD",
+    "title": "Bangalore to Wayanad Transfer",
     "cityId": 605,
     "cityName": "Wayanad",
     "destinationId": 1,
@@ -1931,11 +2634,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-31 12:54:26",
-    "imageUrl": "/crmimage/Screenshot_2026-10-31_125344_1793431466.png"
+    "imageUrl": "/crmimage/sightseeing/wayanad-ghat-mist.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 677,
-    "title": "WAYANAD SIGHTSEEING",
+    "title": "Wayanad Local Sightseeing",
     "cityId": 605,
     "cityName": "Wayanad",
     "destinationId": 1,
@@ -1944,11 +2648,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-31 12:56:30",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/wayanad-banasura-dam.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 678,
-    "title": "WAYANAD TO BANGALORE",
+    "title": "Wayanad to Bangalore Transfer",
     "cityId": 605,
     "cityName": "Wayanad",
     "destinationId": 1,
@@ -1957,7 +2662,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-31 12:58:34",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/wayanad-soochipara-falls.jpg",
+    "destinationImageUrl": "/crmimage/covers/kerala.jpg"
   },
   {
     "id": 33,
@@ -1970,7 +2676,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "06:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_transfer_1764226287.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-klia-airport-arrival.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 37,
@@ -1983,7 +2690,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/KUL_city_tour_1764226400.png"
+    "imageUrl": "/crmimage/KUL_city_tour_1764226400.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 82,
@@ -1996,7 +2704,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/twin_1763988357.png"
+    "imageUrl": "/crmimage/twin_1763988357.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 32,
@@ -2009,7 +2718,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Genting_islaand_1763987469.png"
+    "imageUrl": "/crmimage/Genting_islaand_1763987469.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 596,
@@ -2022,7 +2732,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-04-07 16:00:26",
-    "imageUrl": "/crmimage/Sky_1775559603.png"
+    "imageUrl": "/crmimage/Genting_2_1763988167.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 505,
@@ -2035,7 +2746,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 9,
     "startTime": "08:00 AM",
     "createdAt": "2025-12-31 16:05:38",
-    "imageUrl": "/crmimage/jpg_m_1788457478.jpg"
+    "imageUrl": "/crmimage/jpg_m_1788457478.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 139,
@@ -2048,7 +2760,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sunway_1763987882.png"
+    "imageUrl": "/crmimage/sunway_1763987882.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 34,
@@ -2061,7 +2774,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Aquaria_1763987540.png"
+    "imageUrl": "/crmimage/sightseeing/kl-bird-park-aquaria.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 38,
@@ -2074,7 +2788,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "05:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/night_tour_1763987989.png"
+    "imageUrl": "/crmimage/night_tour_1763987989.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 81,
@@ -2087,7 +2802,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "05:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/KL_tower_1763988420.png"
+    "imageUrl": "/crmimage/KL_tower_1763988420.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 314,
@@ -2100,7 +2816,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:20 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/bird_park_1763989094.png"
+    "imageUrl": "/crmimage/bird_park_1763989094.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 335,
@@ -2113,7 +2830,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:20 AM",
     "createdAt": "2025-10-22 11:22:21",
-    "imageUrl": "/crmimage/putrajaya_1763989162.png"
+    "imageUrl": "/crmimage/putrajaya_1763989162.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 212,
@@ -2126,7 +2844,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Drop_to_Airport_1764226333.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-kl-highway-departure.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 310,
@@ -2139,7 +2858,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Coach_transfer_1764226699.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-sg-kl-coach-highway.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 684,
@@ -2152,7 +2872,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-11 17:36:28",
-    "imageUrl": "/crmimage/Aquaria_1763987540.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-aquaria-klcc-tunnel.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 14,
@@ -2165,7 +2886,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_transfer_1764226481.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-langkawi-airport-arrival.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 15,
@@ -2178,7 +2900,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/LGK_island_tour_1763989719.png"
+    "imageUrl": "/crmimage/LGK_island_tour_1763989719.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 22,
@@ -2191,7 +2914,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Free_day_1764227054.png"
+    "imageUrl": "/crmimage/Free_day_1764227054.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 18,
@@ -2204,7 +2928,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Drop_to_Airport_1764226516.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-langkawi-cenang-drop.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 101,
@@ -2217,7 +2942,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/LGK_underwaater_1763989961.png"
+    "imageUrl": "/crmimage/LGK_underwaater_1763989961.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 59,
@@ -2230,7 +2956,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/skydome_3d_art_musuem_1763990116.png"
+    "imageUrl": "/crmimage/skydome_3d_art_musuem_1763990116.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 214,
@@ -2243,7 +2970,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/lgk_wildlife_park_1763990303.png"
+    "imageUrl": "/crmimage/lgk_wildlife_park_1763990303.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 340,
@@ -2256,7 +2984,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-25 16:26:30",
-    "imageUrl": "/crmimage/hopping_tour_1763990417.png"
+    "imageUrl": "/crmimage/hopping_tour_1763990417.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 353,
@@ -2269,7 +2998,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-05 16:57:54",
-    "imageUrl": "/crmimage/Fly_1764226260.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-langkawi-skycab-bay.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 373,
@@ -2282,7 +3012,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "05:00 AM",
     "createdAt": "2025-11-14 17:19:50",
-    "imageUrl": "/crmimage/Sunset_dinner_cruise_1763990657.png"
+    "imageUrl": "/crmimage/Sunset_dinner_cruise_1763990657.png",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 515,
@@ -2295,7 +3026,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:03 AM",
     "createdAt": "2026-01-20 14:54:55",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/langkawi-mangrove-kilim.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 680,
@@ -2308,7 +3040,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-05 12:05:59",
-    "imageUrl": "/crmimage/Coach_transfer_1766211258.png"
+    "imageUrl": "/crmimage/sightseeing/malaysia-penang-bridge-coach.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 681,
@@ -2321,7 +3054,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2026-11-05 12:09:04",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/penang-george-town.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 682,
@@ -2334,7 +3068,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2026-11-05 12:12:05",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/penang-hill-rainforest.jpg",
+    "destinationImageUrl": "/crmimage/Malaysia_1763640718.jpg"
   },
   {
     "id": 104,
@@ -2347,7 +3082,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/maldives-speedboat-arrival.jpg",
+    "destinationImageUrl": "/crmimage/hotel_590_1787234065.jpg"
   },
   {
     "id": 105,
@@ -2360,7 +3096,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/maldives-velana-airport.jpg",
+    "destinationImageUrl": "/crmimage/hotel_590_1787234065.jpg"
   },
   {
     "id": 652,
@@ -2373,7 +3110,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-08-20 19:26:24",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/maldives-seaplane-atoll.jpg",
+    "destinationImageUrl": "/crmimage/hotel_590_1787234065.jpg"
   },
   {
     "id": 653,
@@ -2386,7 +3124,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-08-20 19:28:32",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/maldives-coral-island.jpg",
+    "destinationImageUrl": "/crmimage/hotel_590_1787234065.jpg"
   },
   {
     "id": 117,
@@ -2399,7 +3138,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791953875.jpg"
+    "imageUrl": "/crmimage/sightseeing/mauritius-airport-mountains-transfer.jpg",
+    "destinationImageUrl": "/crmimage/covers/mauritius.jpg"
   },
   {
     "id": 118,
@@ -2412,7 +3152,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/North_M_1767961535.png"
+    "imageUrl": "/crmimage/sightseeing/mauritius-north-port-louis.jpg",
+    "destinationImageUrl": "/crmimage/covers/mauritius.jpg"
   },
   {
     "id": 119,
@@ -2425,7 +3166,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Mauritius_1767961325.png"
+    "imageUrl": "/crmimage/sightseeing/mauritius-le-morne-south.jpg",
+    "destinationImageUrl": "/crmimage/covers/mauritius.jpg"
   },
   {
     "id": 240,
@@ -2438,7 +3180,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ile_Aux_Cerfs_Island_Tour_1767961839.png"
+    "imageUrl": "/crmimage/sightseeing/mauritius-ile-aux-cerfs.jpg",
+    "destinationImageUrl": "/crmimage/covers/mauritius.jpg"
   },
   {
     "id": 279,
@@ -2451,7 +3194,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/La_Digue_Island_Tour_1791954490.jpg"
+    "imageUrl": "/crmimage/sightseeing/mauritius-blue-lagoon-beach.jpg",
+    "destinationImageUrl": "/crmimage/covers/mauritius.jpg"
   },
   {
     "id": 280,
@@ -2464,7 +3208,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Eden_Island_Marina_1791954670.jpg"
+    "imageUrl": "/crmimage/sightseeing/mauritius-blue-bay-marine.jpg",
+    "destinationImageUrl": "/crmimage/covers/mauritius.jpg"
   },
   {
     "id": 688,
@@ -2477,7 +3222,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 13:01:33",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/nohkalikai-falls-cherrapunji.jpg",
+    "destinationImageUrl": "/crmimage/covers/meghalaya.jpg"
   },
   {
     "id": 693,
@@ -2490,7 +3236,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 13:34:08",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/cherrapunji-sohra-valley.jpg",
+    "destinationImageUrl": "/crmimage/covers/meghalaya.jpg"
   },
   {
     "id": 689,
@@ -2503,7 +3250,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 13:04:11",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/meghalaya-living-root-bridge.jpg",
+    "destinationImageUrl": "/crmimage/covers/meghalaya.jpg"
   },
   {
     "id": 690,
@@ -2516,7 +3264,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 13:06:44",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/shillong-umiam-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/meghalaya.jpg"
   },
   {
     "id": 692,
@@ -2529,7 +3278,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-12 13:28:35",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/dawki-umngot-river.jpg",
+    "destinationImageUrl": "/crmimage/covers/meghalaya.jpg"
   },
   {
     "id": 390,
@@ -2542,7 +3292,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-20 09:06:30",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jomsom-muktinath-nepal.jpg",
+    "destinationImageUrl": "/crmimage/covers/nepal.jpg"
   },
   {
     "id": 392,
@@ -2555,7 +3306,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-20 09:07:54",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/nepal-himalayan-highway.jpg",
+    "destinationImageUrl": "/crmimage/covers/nepal.jpg"
   },
   {
     "id": 393,
@@ -2568,7 +3320,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-20 09:11:55",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/kathmandu-boudhanath.jpg",
+    "destinationImageUrl": "/crmimage/covers/nepal.jpg"
   },
   {
     "id": 389,
@@ -2581,7 +3334,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-20 09:05:20",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/kathmandu-pashupatinath.jpg",
+    "destinationImageUrl": "/crmimage/covers/nepal.jpg"
   },
   {
     "id": 391,
@@ -2594,7 +3348,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-20 09:07:12",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/pokhara-phewa-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/nepal.jpg"
   },
   {
     "id": 230,
@@ -2607,7 +3362,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/teesta-river-sikkim.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 231,
@@ -2620,7 +3376,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/mirik-lake-darjeeling.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 232,
@@ -2633,7 +3390,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "04:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/darjeeling-toy-train.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 233,
@@ -2646,7 +3404,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "04:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/darjeeling-tiger-hill.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 234,
@@ -2659,7 +3418,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/darjeeling-tea-estate.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 227,
@@ -2672,7 +3432,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/bagdogra-gangtok-sikkim.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 228,
@@ -2685,7 +3446,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/gangtok-rumtek-monastery.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 229,
@@ -2698,7 +3460,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/tsomgo-lake-sikkim.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 241,
@@ -2711,7 +3474,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/lachung-valley-north-sikkim.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 242,
@@ -2724,7 +3488,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/yumthang-valley-sikkim.jpg",
+    "destinationImageUrl": "/crmimage/covers/north-east.jpg"
   },
   {
     "id": 668,
@@ -2737,7 +3502,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-29 15:25:45",
-    "imageUrl": "/crmimage/Screenshot_2026-10-29_152303_1793267745.png"
+    "imageUrl": "/crmimage/sightseeing/konark-sun-temple.jpg",
+    "destinationImageUrl": "/crmimage/Screenshot_2026-10-29_152303_1793267745.png"
   },
   {
     "id": 669,
@@ -2750,7 +3516,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-29 15:38:17",
-    "imageUrl": "/crmimage/Screenshot_2026-10-29_153749_1793268497.png"
+    "imageUrl": "/crmimage/sightseeing/chilika-lake-odisha.jpg",
+    "destinationImageUrl": "/crmimage/Screenshot_2026-10-29_152303_1793267745.png"
   },
   {
     "id": 670,
@@ -2763,7 +3530,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-29 15:50:46",
-    "imageUrl": "/crmimage/Screenshot_2026-10-29_155010_1793269246.png"
+    "imageUrl": "/crmimage/sightseeing/puri-bhubaneswar-temples.jpg",
+    "destinationImageUrl": "/crmimage/Screenshot_2026-10-29_152303_1793267745.png"
   },
   {
     "id": 671,
@@ -2776,7 +3544,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-29 15:57:51",
-    "imageUrl": "/crmimage/Screenshot_2026-10-29_155714_1793269671.png"
+    "imageUrl": "/crmimage/sightseeing/dhauli-shanti-stupa.jpg",
+    "destinationImageUrl": "/crmimage/Screenshot_2026-10-29_152303_1793267745.png"
   },
   {
     "id": 205,
@@ -2789,7 +3558,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/muscat-mutrah-corniche.jpg",
+    "destinationImageUrl": "/crmimage/covers/oman.jpg"
   },
   {
     "id": 206,
@@ -2802,7 +3572,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/muscat-grand-mosque.jpg",
+    "destinationImageUrl": "/crmimage/covers/oman.jpg"
   },
   {
     "id": 207,
@@ -2815,7 +3586,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/wadi-shab-arbaeen-oman.jpg",
+    "destinationImageUrl": "/crmimage/covers/oman.jpg"
   },
   {
     "id": 208,
@@ -2828,7 +3600,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/wahiba-sands-oman.jpg",
+    "destinationImageUrl": "/crmimage/covers/oman.jpg"
   },
   {
     "id": 209,
@@ -2841,7 +3614,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jebel-shams-nizwa-oman.jpg",
+    "destinationImageUrl": "/crmimage/covers/oman.jpg"
   },
   {
     "id": 568,
@@ -2854,7 +3628,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-03-02 12:24:55",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/doha-west-bay-skyline.jpg",
+    "destinationImageUrl": "/crmimage/covers/qatar.jpg"
   },
   {
     "id": 569,
@@ -2867,7 +3642,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-03-02 12:26:18",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/souq-waqif-doha.jpg",
+    "destinationImageUrl": "/crmimage/covers/qatar.jpg"
   },
   {
     "id": 570,
@@ -2880,7 +3656,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-03-02 12:27:51",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/khor-al-adaid-qatar.jpg",
+    "destinationImageUrl": "/crmimage/covers/qatar.jpg"
   },
   {
     "id": 246,
@@ -2893,7 +3670,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/bikaner-junagarh-fort.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 248,
@@ -2906,7 +3684,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaipur-hawa-mahal.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 249,
@@ -2919,7 +3698,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaipur-amer-fort.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 247,
@@ -2932,7 +3712,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaipur-jal-mahal.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 250,
@@ -2945,7 +3726,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "07:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/rajasthan-heritage-temple.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 672,
@@ -2958,7 +3740,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-29 18:56:05",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaipur-city-palace.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 673,
@@ -2971,7 +3754,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-30 12:55:43",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/chittorgarh-aravalli-route.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 244,
@@ -2984,7 +3768,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaisalmer-golden-fort.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 245,
@@ -2997,7 +3782,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaisalmer-sam-dunes.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 122,
@@ -3010,7 +3796,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaisalmer-patwon-haveli.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 123,
@@ -3023,7 +3810,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jodhpur-umaid-bhawan.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 120,
@@ -3036,7 +3824,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jodhpur-mehrangarh-fort.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 243,
@@ -3049,7 +3838,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jodhpur-blue-city.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 121,
@@ -3062,7 +3852,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jodhpur-jaswant-thada.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 226,
@@ -3075,7 +3866,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/jaisalmer-gadisar-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 253,
@@ -3088,7 +3880,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/thar-desert-sunset-dunes.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 254,
@@ -3101,7 +3894,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/ranthambore-fort.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 255,
@@ -3114,11 +3908,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/ranthambore-padam-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 256,
-    "title": "Safari at OWN Cost",
+    "title": "Ranthambore Safari (At Own Cost)",
     "cityId": 549,
     "cityName": "Ranthambore",
     "destinationId": 19,
@@ -3127,7 +3922,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/ranthambore-tiger-safari.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 674,
@@ -3140,7 +3936,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-30 13:06:17",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/udaipur-city-palace.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 675,
@@ -3153,7 +3950,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-30 13:10:02",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/udaipur-lake-pichola.jpg",
+    "destinationImageUrl": "/crmimage/covers/rajasthan.jpg"
   },
   {
     "id": 286,
@@ -3166,7 +3964,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/seychelles-mahe-beau-vallon.jpg",
+    "destinationImageUrl": "/crmimage/covers/seychelles.jpg"
   },
   {
     "id": 287,
@@ -3179,7 +3978,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/seychelles-sainte-anne-reef.jpg",
+    "destinationImageUrl": "/crmimage/covers/seychelles.jpg"
   },
   {
     "id": 288,
@@ -3192,7 +3992,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/seychelles-la-digue-argent.jpg",
+    "destinationImageUrl": "/crmimage/covers/seychelles.jpg"
   },
   {
     "id": 289,
@@ -3205,11 +4006,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/seychelles-mahe-intendance.jpg",
+    "destinationImageUrl": "/crmimage/covers/seychelles.jpg"
   },
   {
     "id": 290,
-    "title": "GLASS BOTTOM BOAT WITH LUNCH",
+    "title": "Glass Bottom Boat with Lunch",
     "cityId": 552,
     "cityName": "Mahe Island",
     "destinationId": 22,
@@ -3218,7 +4020,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/seychelles-coral-reef-boat.jpg",
+    "destinationImageUrl": "/crmimage/covers/seychelles.jpg"
   },
   {
     "id": 291,
@@ -3231,7 +4034,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/seychelles-praslin-anse-lazio.jpg",
+    "destinationImageUrl": "/crmimage/covers/seychelles.jpg"
   },
   {
     "id": 78,
@@ -3244,7 +4048,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Cruise_terminal_1766210822.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-marina-cruise-terminal.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 79,
@@ -3257,7 +4062,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Cruise_terminal_1766210876.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-harbourfront-port-transfer.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 39,
@@ -3270,7 +4076,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Coach1_1766210964.png"
+    "imageUrl": "/crmimage/Coach1_1766210964.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 144,
@@ -3283,7 +4090,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "02:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/marina_sands_and_gardens_1764583203.png"
+    "imageUrl": "/crmimage/marina_sands_and_gardens_1764583203.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 42,
@@ -3296,7 +4104,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Universal_Studio_1764582721.png"
+    "imageUrl": "/crmimage/Universal_Studio_1764582721.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 167,
@@ -3309,7 +4118,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Sentosa_SIC_1766125125.png"
+    "imageUrl": "/crmimage/Sentosa_SIC_1766125125.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 41,
@@ -3322,7 +4132,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sentosa_1764582368.png"
+    "imageUrl": "/crmimage/sentosa_1764582368.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 40,
@@ -3335,7 +4146,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/covers/singapore.jpg"
+    "imageUrl": "/crmimage/covers/singapore.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 145,
@@ -3348,7 +4160,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/zoo_1764583081.png"
+    "imageUrl": "/crmimage/zoo_1764583081.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 43,
@@ -3361,7 +4174,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Gardens_by_the_bay_1764582884.png"
+    "imageUrl": "/crmimage/Gardens_by_the_bay_1764582884.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 277,
@@ -3374,7 +4188,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "05:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Screenshot_2026-09-03_161344_1788432352.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-marina-bay-skypark.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 399,
@@ -3387,7 +4202,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-25 14:46:28",
-    "imageUrl": "/crmimage/zoo_1766210595.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-river-wonders-mandai.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 77,
@@ -3400,7 +4216,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "05:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Night_safari_1764582807.png"
+    "imageUrl": "/crmimage/Night_safari_1764582807.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 80,
@@ -3413,7 +4230,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Coach_transfer_1766211033.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-tuas-second-link-coach.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 278,
@@ -3426,7 +4244,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sightseeing_1783662942_6a50895ece5ec.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-clarke-quay.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 284,
@@ -3439,7 +4258,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 0.5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/cruise_to_hote__1766211174.png"
+    "imageUrl": "/crmimage/cruise_to_hote__1766211174.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 319,
@@ -3452,7 +4272,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/oceanarium_1766209252.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-sea-aquarium-sentosa.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 320,
@@ -3465,7 +4286,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Singapore_cruise_1766209380.png"
+    "imageUrl": "/crmimage/Singapore_cruise_1766209380.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 354,
@@ -3478,7 +4300,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-05 17:02:58",
-    "imageUrl": "/crmimage/Airport_Tour_1766210513.png"
+    "imageUrl": "/crmimage/Airport_Tour_1766210513.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 710,
@@ -3491,7 +4314,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-17 13:08:49",
-    "imageUrl": "/crmimage/marina_sands_and_gardens_1766211383.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-artscience-museum.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 634,
@@ -3504,7 +4328,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-07-10 14:24:24",
-    "imageUrl": "/crmimage/sightseeing_1783673664_6a50b340ba617.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-cruise-centre.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 306,
@@ -3517,7 +4342,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Drop_to_Airport_1764075589.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-changi-terminal-departure.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 707,
@@ -3530,7 +4356,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-17 11:47:40",
-    "imageUrl": "/crmimage/zoo_1766210278.png"
+    "imageUrl": "/crmimage/sightseeing/singapore-mandai-bird-paradise.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 709,
@@ -3543,7 +4370,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-17 12:56:25",
-    "imageUrl": "/crmimage/Sentosa_SIC_1_1766125577.png"
+    "imageUrl": "/crmimage/Singapore_city_tour_1764582267.png",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 720,
@@ -3556,7 +4384,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-19 14:52:00",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/singapore-flyer.jpg",
+    "destinationImageUrl": "/crmimage/covers/singapore.jpg"
   },
   {
     "id": 434,
@@ -3569,7 +4398,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "07:00 AM",
     "createdAt": "2025-12-18 10:52:11",
-    "imageUrl": "/crmimage/Table_mount_CT_1766035331.png"
+    "imageUrl": "/crmimage/Table_mount_CT_1766035331.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 435,
@@ -3582,7 +4412,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2.5,
     "startTime": "11:00 AM",
     "createdAt": "2025-12-18 11:19:03",
-    "imageUrl": "/crmimage/Iziko_South_African_Museum_1766036943.png"
+    "imageUrl": "/crmimage/Iziko_South_African_Museum_1766036943.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 436,
@@ -3595,7 +4426,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "03:00 PM",
     "createdAt": "2025-12-18 11:25:09",
-    "imageUrl": "/crmimage/South_African_Museum___Castle_of_Good_Hope_1766037309.png"
+    "imageUrl": "/crmimage/sightseeing/sa-castle-good-hope.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 437,
@@ -3608,7 +4440,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": "01:00 PM",
     "createdAt": "2025-12-18 11:35:10",
-    "imageUrl": "/crmimage/Bo-Kaap_1766037910.png"
+    "imageUrl": "/crmimage/Bo-Kaap_1766037910.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 438,
@@ -3621,7 +4454,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "12:00 PM",
     "createdAt": "2025-12-18 11:42:54",
-    "imageUrl": "/crmimage/Slave_Lodges_1766038374.png"
+    "imageUrl": "/crmimage/Slave_Lodges_1766038374.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 439,
@@ -3634,7 +4468,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "02:00 PM",
     "createdAt": "2025-12-18 11:50:57",
-    "imageUrl": "/crmimage/Greenmarket_Square_1766039708.png"
+    "imageUrl": "/crmimage/sightseeing/sa-greenmarket-square.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 440,
@@ -3647,7 +4482,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-12-18 12:10:12",
-    "imageUrl": "/crmimage/Hout_1766040012.png"
+    "imageUrl": "/crmimage/Hout_1766040012.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 441,
@@ -3660,7 +4496,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 12:14:24",
-    "imageUrl": "/crmimage/Boulders_Beach_1766040264.png"
+    "imageUrl": "/crmimage/Boulders_Beach_1766040264.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 442,
@@ -3673,7 +4510,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "09:00 AM",
     "createdAt": "2025-12-18 12:21:24",
-    "imageUrl": "/crmimage/Cape_of_Good_Hope_Nature_Reserve_1766040684.png"
+    "imageUrl": "/crmimage/Cape_of_Good_Hope_Nature_Reserve_1766040684.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 443,
@@ -3686,7 +4524,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 12:32:11",
-    "imageUrl": "/crmimage/Muizenberg_Beach_1766041331.png"
+    "imageUrl": "/crmimage/sightseeing/sa-muizenberg-beach.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 444,
@@ -3699,7 +4538,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": null,
     "createdAt": "2025-12-18 13:49:55",
-    "imageUrl": "/crmimage/Oudtshoor_1766046027.png"
+    "imageUrl": "/crmimage/Oudtshoor_1766046027.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 445,
@@ -3712,7 +4552,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": null,
     "createdAt": "2025-12-18 14:00:41",
-    "imageUrl": "/crmimage/Knysna_1766046641.png"
+    "imageUrl": "/crmimage/Knysna_1766046641.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 461,
@@ -3725,7 +4566,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-12-19 10:40:54",
-    "imageUrl": "/crmimage/Golden_Mile_Beach_1766121054.png"
+    "imageUrl": "/crmimage/sightseeing/sa-durban-golden-mile.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 462,
@@ -3738,7 +4580,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": null,
     "createdAt": "2025-12-19 10:47:15",
-    "imageUrl": "/crmimage/uShaka_Marine_World_1766121435.png"
+    "imageUrl": "/crmimage/uShaka_Marine_World_1766121435.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 463,
@@ -3751,7 +4594,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.98,
     "startTime": null,
     "createdAt": "2025-12-19 10:51:51",
-    "imageUrl": "/crmimage/Moses_Mabhida_Stadium_1766121711.png"
+    "imageUrl": "/crmimage/sightseeing/sa-moses-mabhida-stadium.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 464,
@@ -3764,7 +4608,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": null,
     "createdAt": "2025-12-19 10:54:39",
-    "imageUrl": "/crmimage/Durban_Garden_1766121879.png"
+    "imageUrl": "/crmimage/Durban_Garden_1766121879.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 466,
@@ -3777,7 +4622,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-19 10:58:31",
-    "imageUrl": "/crmimage/Victoria_Street_Market_1766122111.png"
+    "imageUrl": "/crmimage/sightseeing/sa-durban-victoria-market.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 468,
@@ -3790,7 +4636,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": null,
     "createdAt": "2025-12-19 11:03:12",
-    "imageUrl": "/crmimage/Umgeni_River_Bird_Park_1766122422.png"
+    "imageUrl": "/crmimage/sightseeing/sa-umgeni-bird-park.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 469,
@@ -3803,7 +4650,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-12-19 11:06:39",
-    "imageUrl": "/crmimage/Suncoast_Casino___Entertainment_World_1766122598.png"
+    "imageUrl": "/crmimage/Suncoast_Casino___Entertainment_World_1766122598.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 470,
@@ -3816,7 +4664,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-19 11:10:13",
-    "imageUrl": "/crmimage/Durban_Centre_1766122813.png"
+    "imageUrl": "/crmimage/sightseeing/sa-ushaka-marine-durban.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 446,
@@ -3829,7 +4678,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 14:15:25",
-    "imageUrl": "/crmimage/Train_Musem_1766047525.png"
+    "imageUrl": "/crmimage/sightseeing/sa-outeniqua-transport-museum.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 447,
@@ -3842,7 +4692,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 14:18:52",
-    "imageUrl": "/crmimage/Botanical_Garden_Gerorge_1766047732.png"
+    "imageUrl": "/crmimage/sightseeing/sa-garden-route-forest.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 448,
@@ -3855,7 +4706,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 15:16:16",
-    "imageUrl": "/crmimage/Victoria_Bay__Vic_Bay__1766051176.png"
+    "imageUrl": "/crmimage/sightseeing/sa-victoria-bay-george.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 449,
@@ -3868,7 +4720,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 15:19:14",
-    "imageUrl": "/crmimage/George_Peak_Viewpoint_1766051354.png"
+    "imageUrl": "/crmimage/George_Peak_Viewpoint_1766051354.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 450,
@@ -3881,7 +4734,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 17:20:23",
-    "imageUrl": "/crmimage/Redberry_Farm_1766058623.png"
+    "imageUrl": "/crmimage/sightseeing/sa-george-outeniqua-farm.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 451,
@@ -3894,7 +4748,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 0.3,
     "startTime": "10:00 AM",
     "createdAt": "2025-12-18 17:23:23",
-    "imageUrl": "/crmimage/Map_of_Africa_Viewpoint_1766058803.png"
+    "imageUrl": "/crmimage/sightseeing/sa-map-of-africa-viewpoint.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 452,
@@ -3907,7 +4762,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": null,
     "createdAt": "2025-12-18 17:32:54",
-    "imageUrl": "/crmimage/Sun_City_1766059374.png"
+    "imageUrl": "/crmimage/sightseeing/sa-sun-city-resort.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 453,
@@ -3920,7 +4776,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2.5,
     "startTime": null,
     "createdAt": "2025-12-18 17:38:47",
-    "imageUrl": "/crmimage/Jmusem_1766059727.png"
+    "imageUrl": "/crmimage/sightseeing/sa-apartheid-museum.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 454,
@@ -3933,7 +4790,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 17:47:35",
-    "imageUrl": "/crmimage/Hector_Pieterson_Memorial___Museum_1766060255.png"
+    "imageUrl": "/crmimage/Hector_Pieterson_Memorial___Museum_1766060255.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 455,
@@ -3946,7 +4804,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 17:51:12",
-    "imageUrl": "/crmimage/Nelson_Mandela_House_1766060472.png"
+    "imageUrl": "/crmimage/sightseeing/sa-mandela-house-soweto.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 456,
@@ -3959,7 +4818,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": null,
     "createdAt": "2025-12-18 18:06:23",
-    "imageUrl": "/crmimage/Gold_Reef_City_1766061383.png"
+    "imageUrl": "/crmimage/Gold_Reef_City_1766061383.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 457,
@@ -3972,7 +4832,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-18 18:28:24",
-    "imageUrl": "/crmimage/BG_1766062704.png"
+    "imageUrl": "/crmimage/BG_1766062704.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 458,
@@ -3985,7 +4846,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-12-18 18:34:40",
-    "imageUrl": "/crmimage/Johannesburg_Zoo_1766063080.png"
+    "imageUrl": "/crmimage/Johannesburg_Zoo_1766063080.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 459,
@@ -3998,7 +4860,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-12-18 18:39:33",
-    "imageUrl": "/crmimage/image_1766063373.png"
+    "imageUrl": "/crmimage/Johannesburg_1765976990.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 460,
@@ -4011,7 +4874,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": null,
     "createdAt": "2025-12-18 18:56:56",
-    "imageUrl": "/crmimage/Kruger_National_Park_1766064416.png"
+    "imageUrl": "/crmimage/Kruger_National_Park_1766064416.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 471,
@@ -4024,7 +4888,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": null,
     "createdAt": "2025-12-19 11:16:26",
-    "imageUrl": "/crmimage/Addo_Elephant_National_Park_1766123186.png"
+    "imageUrl": "/crmimage/sightseeing/sa-addo-elephant-park.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 472,
@@ -4037,7 +4902,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": null,
     "createdAt": "2025-12-19 11:26:14",
-    "imageUrl": "/crmimage/Kings_Beach_1766123774.png"
+    "imageUrl": "/crmimage/sightseeing/sa-kings-beach-pe.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 473,
@@ -4050,7 +4916,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": null,
     "createdAt": "2025-12-19 11:29:06",
-    "imageUrl": "/crmimage/Hobie_Beach_1766123946.png"
+    "imageUrl": "/crmimage/sightseeing/sa-hobie-beach-pe.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 474,
@@ -4063,7 +4930,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.5,
     "startTime": null,
     "createdAt": "2025-12-19 11:32:27",
-    "imageUrl": "/crmimage/Humewood_Beach_1766124147.png"
+    "imageUrl": "/crmimage/sightseeing/sa-humewood-beach-pe.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 475,
@@ -4076,7 +4944,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 0.3,
     "startTime": null,
     "createdAt": "2025-12-19 11:38:09",
-    "imageUrl": "/crmimage/DONKIN_RESERVE__PYRAMID_AND_LIGHTHOUSE_1766124489.png"
+    "imageUrl": "/crmimage/DONKIN_RESERVE__PYRAMID_AND_LIGHTHOUSE_1766124489.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 476,
@@ -4089,7 +4958,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-12-19 11:42:22",
-    "imageUrl": "/crmimage/The_Boardwalk_Casino___Entertainment_World_1766124742.png"
+    "imageUrl": "/crmimage/The_Boardwalk_Casino___Entertainment_World_1766124742.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 477,
@@ -4102,7 +4972,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-12-19 11:52:06",
-    "imageUrl": "/crmimage/Kragga_Kamma_Game_Park_1766125326.png"
+    "imageUrl": "/crmimage/sightseeing/sa-kragga-kamma-safari.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 478,
@@ -4115,7 +4986,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-12-19 17:50:44",
-    "imageUrl": "/crmimage/Sardinia_Bay_Nature_Reserve_1766146844.png"
+    "imageUrl": "/crmimage/Sardinia_Bay_Nature_Reserve_1766146844.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 479,
@@ -4128,7 +5000,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-12-19 19:13:58",
-    "imageUrl": "/crmimage/Bayworld_1766151838.png"
+    "imageUrl": "/crmimage/sightseeing/sa-bayworld-port-elizabeth.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 484,
@@ -4141,7 +5014,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-22 12:16:09",
-    "imageUrl": "/crmimage/Union_Building_1766385969.png"
+    "imageUrl": "/crmimage/sightseeing/sa-union-buildings-pretoria.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 485,
@@ -4154,7 +5028,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-22 12:22:33",
-    "imageUrl": "/crmimage/Voortrekker_Monument_1766386353.png"
+    "imageUrl": "/crmimage/sightseeing/sa-voortrekker-monument.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 486,
@@ -4167,7 +5042,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-22 12:28:00",
-    "imageUrl": "/crmimage/freedom_park_south_africa_1766386918.png"
+    "imageUrl": "/crmimage/freedom_park_south_africa_1766386918.png",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 487,
@@ -4180,7 +5056,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-12-22 12:34:53",
-    "imageUrl": "/crmimage/National_Zoological_Gardens_1766387093.png"
+    "imageUrl": "/crmimage/sightseeing/sa-pretoria-zoo.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 488,
@@ -4193,7 +5070,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1.48,
     "startTime": null,
     "createdAt": "2025-12-22 14:00:35",
-    "imageUrl": "/crmimage/Pretoria_National_Botanical_Garden_1766392235.png"
+    "imageUrl": "/crmimage/sightseeing/sa-pretoria-botanical-garden.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 489,
@@ -4206,7 +5084,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-12-22 14:06:09",
-    "imageUrl": "/crmimage/Austin_Roberts_Bird_Sanctuary_1766392569.png"
+    "imageUrl": "/crmimage/sightseeing/sa-austin-roberts-birds.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 490,
@@ -4219,7 +5098,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-12-22 14:09:27",
-    "imageUrl": "/crmimage/Pretoria_Nature_Reserve_1766393213.png"
+    "imageUrl": "/crmimage/sightseeing/sa-rietvlei-nature-reserve.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 491,
@@ -4232,7 +5112,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-22 14:23:15",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sa-jacaranda-pretoria.jpg",
+    "destinationImageUrl": "/crmimage/Table_mount_CT_1766035331.png"
   },
   {
     "id": 294,
@@ -4245,7 +5126,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sri-lanka-bentota-beach.jpg",
+    "destinationImageUrl": "/crmimage/covers/sri-lanka.jpg"
   },
   {
     "id": 295,
@@ -4258,7 +5140,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sri-lanka-galle-fort.jpg",
+    "destinationImageUrl": "/crmimage/covers/sri-lanka.jpg"
   },
   {
     "id": 296,
@@ -4271,7 +5154,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sri-lanka-colombo-city.jpg",
+    "destinationImageUrl": "/crmimage/covers/sri-lanka.jpg"
   },
   {
     "id": 292,
@@ -4284,7 +5168,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sri-lanka-pinnawala-kandy.jpg",
+    "destinationImageUrl": "/crmimage/covers/sri-lanka.jpg"
   },
   {
     "id": 293,
@@ -4297,7 +5182,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sri-lanka-temple-tooth.jpg",
+    "destinationImageUrl": "/crmimage/covers/sri-lanka.jpg"
   },
   {
     "id": 657,
@@ -4310,7 +5196,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-12 18:36:22",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/sri-lanka-kandy-dance.jpg",
+    "destinationImageUrl": "/crmimage/covers/sri-lanka.jpg"
   },
   {
     "id": 321,
@@ -4323,11 +5210,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Bangkok_Airport_1763643076.png"
+    "imageUrl": "/crmimage/Bangkok_Airport_1763643076.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 385,
-    "title": "Bangkok-City Tour",
+    "title": "Bangkok City Tour",
     "cityId": 245,
     "cityName": "Bangkok",
     "destinationId": 6,
@@ -4336,7 +5224,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-11-18 11:18:35",
-    "imageUrl": "/crmimage/City_Tour_1_1763643588.png"
+    "imageUrl": "/crmimage/City_Tour_1_1763643588.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 322,
@@ -4349,11 +5238,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Safriwolrd_marin_park_1763641807.png"
+    "imageUrl": "/crmimage/Safriwolrd_marin_park_1763641807.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 376,
-    "title": "Dinner Cruise-Chao Phraya Princes",
+    "title": "Dinner Cruise – Chao Phraya Princess",
     "cityId": 245,
     "cityName": "Bangkok",
     "destinationId": 6,
@@ -4362,7 +5252,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "07:00 PM",
     "createdAt": "2025-11-17 14:01:32",
-    "imageUrl": "/crmimage/Chao_dinner_cruise_1763643562.png"
+    "imageUrl": "/crmimage/Chao_dinner_cruise_1763643562.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 581,
@@ -4375,7 +5266,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "04:00 PM",
     "createdAt": "2026-03-29 09:37:48",
-    "imageUrl": "/crmimage/Mahanakhon_Skywalk_1791545142.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-mahanakhon-bangkok.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 635,
@@ -4388,7 +5280,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 9,
     "startTime": "08:00 AM",
     "createdAt": "2026-07-14 15:12:14",
-    "imageUrl": "/crmimage/sightseeing_1784022134_6a560476e666b.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-ayutthaya-ruins.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 56,
@@ -4401,7 +5294,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Transfer_from_Pattaya_to_bangkok_1764075284.png"
+    "imageUrl": "/crmimage/Transfer_from_Pattaya_to_bangkok_1764075284.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 324,
@@ -4414,7 +5308,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Disposal_vehicle_1764075386.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-bangkok-private-car-disposal.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 323,
@@ -4427,7 +5322,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Dream_world_1763642012.png"
+    "imageUrl": "/crmimage/Dream_world_1763642012.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 57,
@@ -4440,7 +5336,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Tourist_at_Wat_Phra_Kaew__Bangkok_1763641242.png"
+    "imageUrl": "/crmimage/Tourist_at_Wat_Phra_Kaew__Bangkok_1763641242.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 615,
@@ -4453,11 +5350,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2026-05-10 10:48:14",
-    "imageUrl": "/crmimage/SEA_LIFE_Bangkok_Ocean_World_1791545684.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-sea-life-bangkok.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 656,
-    "title": "Ferry Transfer-Phi Phi (Tonsai Pier) to Krabi Airport",
+    "title": "Ferry Transfer – Phi Phi (Tonsai Pier) to Krabi Airport",
     "cityId": 245,
     "cityName": "Bangkok",
     "destinationId": 6,
@@ -4466,7 +5364,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-12 15:02:02",
-    "imageUrl": "/crmimage/Ferry_Transfer-Phi_Phi__Tonsai_Pier__to_Krabi_Airport_1791803992.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-tonsai-pier-krabi-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 659,
@@ -4479,7 +5378,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-14 16:02:28",
-    "imageUrl": "/crmimage/Krabi_Airport_1764075689.png"
+    "imageUrl": "/crmimage/Krabi_Airport_1764075689.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 417,
@@ -4492,11 +5392,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 13:26:52",
-    "imageUrl": "/crmimage/Chiang_Mai_1791804217.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-chiang-mai-gate.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 418,
-    "title": "Chiang Mai-Hot spring + White temple + Black house + Blue temple + Golden triangle + Boat trip (Excluding Donsao Fee) (Shared Transfer)",
+    "title": "Chiang Mai Hot Spring, White Temple, Black House, Blue Temple & Golden Triangle Boat Trip (Excluding Donsao Fee) (Shared Transfer)",
     "cityId": 246,
     "cityName": "Chiang Mai",
     "destinationId": 6,
@@ -4505,7 +5406,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 12,
     "startTime": "07:00 AM",
     "createdAt": "2025-12-03 13:28:34",
-    "imageUrl": "/crmimage/White_temple_1791804308.jpg"
+    "imageUrl": "/crmimage/White_temple_1791804308.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 426,
@@ -4518,7 +5420,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:00 AM",
     "createdAt": "2025-12-05 12:41:54",
-    "imageUrl": "/crmimage/Chai_Lai_Orchid_1791804693.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-chiang-mai-elephant.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 427,
@@ -4531,7 +5434,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-12-05 12:43:58",
-    "imageUrl": "/crmimage/Bua_Tong_Sticky_Waterfall_1791804801.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-chiang-mai-waterfall.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 103,
@@ -4544,7 +5448,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ko_sumai_1763643785.png"
+    "imageUrl": "/crmimage/Ko_sumai_1763643785.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 325,
@@ -4557,7 +5462,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Transfer_to_Ko_sumai_1763644117.png"
+    "imageUrl": "/crmimage/Transfer_to_Ko_sumai_1763644117.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 326,
@@ -4570,7 +5476,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Marine_park_1763644250.png"
+    "imageUrl": "/crmimage/Marine_park_1763644250.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 327,
@@ -4583,7 +5490,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Fly_1764075778.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-koh-samui-airport-departure.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 409,
@@ -4596,7 +5504,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:00 AM",
     "createdAt": "2025-12-01 14:31:16",
-    "imageUrl": "/crmimage/Koh_Samui_Island_Hopping_Tour_1791805399.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-koh-samui-islands.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 410,
@@ -4609,7 +5518,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-12-01 14:32:12",
-    "imageUrl": "/crmimage/Koh_Samui_city_1791805598.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-koh-samui-buddha.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 421,
@@ -4622,7 +5532,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 16:26:58",
-    "imageUrl": "/crmimage/Ferry_Transfer-Phi_Phi__Tonsai_Pier__to_Krabi_Airport_1791805683.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-koh-samui-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 422,
@@ -4635,7 +5546,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 16:27:54",
-    "imageUrl": "/crmimage/Departure_1791806114.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-samui-airport.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 430,
@@ -4648,7 +5560,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-05 12:51:57",
-    "imageUrl": "/crmimage/hotel_in_Patong_1791805850.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-cheow-lan-lake.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 618,
@@ -4661,7 +5574,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-05-21 11:17:44",
-    "imageUrl": "/crmimage/Bangkok_Airport_1791805978.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-bangkok-aerial-flight.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 45,
@@ -4674,7 +5588,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Transfer_from_krabi_1764076176.png"
+    "imageUrl": "/crmimage/Transfer_from_krabi_1764076176.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 46,
@@ -4687,7 +5602,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/4_Island_tour_1763644468.png"
+    "imageUrl": "/crmimage/4_Island_tour_1763644468.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 47,
@@ -4700,7 +5616,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/KBV_to_HKT_1764161056.png"
+    "imageUrl": "/crmimage/KBV_to_HKT_1764161056.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 61,
@@ -4713,7 +5630,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Longtail_boat_1763644643.png"
+    "imageUrl": "/crmimage/Longtail_boat_1763644643.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 190,
@@ -4726,7 +5644,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/phi_phi_islands_1763645049.png"
+    "imageUrl": "/crmimage/phi_phi_islands_1763645049.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 168,
@@ -4739,7 +5658,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_transfer_1764224989.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-airport-transfer.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 169,
@@ -4752,7 +5672,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "08:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Seven_island_1763645371.png"
+    "imageUrl": "/crmimage/Seven_island_1763645371.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 170,
@@ -4765,7 +5686,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ferry_transfer_1764225374.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-phi-phi-crossing.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 333,
@@ -4778,7 +5700,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-16 13:38:28",
-    "imageUrl": "/crmimage/Krabi_tour_1763645929.png"
+    "imageUrl": "/crmimage/Krabi_tour_1763645929.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 334,
@@ -4791,7 +5714,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": null,
     "createdAt": "2025-10-20 02:45:34",
-    "imageUrl": "/crmimage/road_transfer_1763704061.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-krabi-coastal-road.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 361,
@@ -4804,11 +5728,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2025-11-12 16:22:11",
-    "imageUrl": "/crmimage/ferry_1764225429.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phi-phi-to-krabi-boat.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 363,
-    "title": "Ferry Transfer-Phi Phi (Tonsai Pier) to Krabi Hotel",
+    "title": "Ferry Transfer – Phi Phi (Tonsai Pier) to Krabi Hotel",
     "cityId": 9,
     "cityName": "Krabi",
     "destinationId": 6,
@@ -4817,7 +5742,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-12 17:09:45",
-    "imageUrl": "/crmimage/tonsai_1763704140.png"
+    "imageUrl": "/crmimage/tonsai_1763704140.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 658,
@@ -4830,7 +5756,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "01:00 PM",
     "createdAt": "2026-10-14 12:09:08",
-    "imageUrl": "/crmimage/Krabi_7_Island_Sunset_Tour_1791968251.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-sunset-islands.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 661,
@@ -4843,7 +5770,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-14 16:54:18",
-    "imageUrl": "/crmimage/Fly_1764076113.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-airport-to-krabi.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 662,
@@ -4856,7 +5784,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2026-10-14 16:56:29",
-    "imageUrl": "/crmimage/Topio_1764225870.png"
+    "imageUrl": "/crmimage/Topio_1764225870.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 706,
@@ -4869,7 +5798,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-11-14 10:48:00",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-emerald-pool.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 52,
@@ -4882,7 +5812,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_transfer_1764225516.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-bangkok-to-pattaya-transfer.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 53,
@@ -4895,7 +5826,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/coral_island_1763705149.png"
+    "imageUrl": "/crmimage/coral_island_1763705149.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 54,
@@ -4908,7 +5840,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "06:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/alcazar_1763705284.png"
+    "imageUrl": "/crmimage/alcazar_1763705284.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 358,
@@ -4921,7 +5854,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "09:00 AM",
     "createdAt": "2025-11-11 20:55:02",
-    "imageUrl": "/crmimage/Noong_nach_1763707103.png"
+    "imageUrl": "/crmimage/Noong_nach_1763707103.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 55,
@@ -4934,7 +5868,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/tiger_park_1763705379.png"
+    "imageUrl": "/crmimage/tiger_park_1763705379.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 177,
@@ -4947,7 +5882,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "06:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/69_Show_Pattaya_1791807508.jpg"
+    "imageUrl": "/crmimage/69_Show_Pattaya_1791807508.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 187,
@@ -4960,7 +5896,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Dolphin_show_1763706522.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-pattaya-dolphin-show.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 189,
@@ -4973,7 +5910,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Underwater_1763706702.png"
+    "imageUrl": "/crmimage/Underwater_1763706702.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 178,
@@ -4986,7 +5924,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/City_1_1763705924.png"
+    "imageUrl": "/crmimage/City_1_1763705924.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 349,
@@ -4999,7 +5938,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-28 16:55:37",
-    "imageUrl": "/crmimage/Yatch_1763706963.png"
+    "imageUrl": "/crmimage/Yatch_1763706963.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 156,
@@ -5012,7 +5952,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Small_tiger_1763705774.png"
+    "imageUrl": "/crmimage/Small_tiger_1763705774.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 329,
@@ -5025,7 +5966,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-10-11 18:16:05",
-    "imageUrl": "/crmimage/Sky_dive_1763706861.png"
+    "imageUrl": "/crmimage/Sky_dive_1763706861.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 402,
@@ -5038,7 +5980,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-11-26 17:05:33",
-    "imageUrl": "/crmimage/floating_1764226195.png"
+    "imageUrl": "/crmimage/floating_1764226195.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 400,
@@ -5051,7 +5994,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-11-25 15:13:25",
-    "imageUrl": "/crmimage/Santuary_of_truth_1764225591.png"
+    "imageUrl": "/crmimage/Santuary_of_truth_1764225591.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 171,
@@ -5064,7 +6008,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Ferry_transfer_1764225758.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phi-phi-phuket-crossing.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 359,
@@ -5077,11 +6022,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-12 16:18:26",
-    "imageUrl": "/crmimage/ferry_1764225778.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-to-phi-phi-cruiser.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 360,
-    "title": "Phi Phi-Island Tour by Longtail boat",
+    "title": "Phi Phi Island Tour by Longtail Boat",
     "cityId": 546,
     "cityName": "Phi Phi Island",
     "destinationId": 6,
@@ -5090,11 +6036,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-12 16:21:22",
-    "imageUrl": "/crmimage/Phi_PHitour_1763707684.png"
+    "imageUrl": "/crmimage/Phi_PHitour_1763707684.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 362,
-    "title": "Ferry Transfer-Phuket Hotel to Phi Phi",
+    "title": "Ferry Transfer – Phuket Hotel to Phi Phi",
     "cityId": 546,
     "cityName": "Phi Phi Island",
     "destinationId": 6,
@@ -5103,11 +6050,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-12 17:09:22",
-    "imageUrl": "/crmimage/ferry_1763707741.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-phi-phi-speedboat.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 378,
-    "title": "Ferry Transfer-Krabi Hotel to Phi Phi (Tonsai Pier) (Shared Transfer)",
+    "title": "Ferry Transfer – Krabi Hotel to Phi Phi (Tonsai Pier) (Shared Transfer)",
     "cityId": 546,
     "cityName": "Phi Phi Island",
     "destinationId": 6,
@@ -5116,7 +6064,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-17 14:06:41",
-    "imageUrl": "/crmimage/ferry_1763707763.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-to-phi-phi-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 394,
@@ -5129,11 +6078,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-21 15:18:17",
-    "imageUrl": "/crmimage/ferry_1764225799.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-tonsai-passenger-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 396,
-    "title": "Ferry Transfer-Phuket Hotel to Phi Phi (Tonsai Pier) (Shared Transfer)",
+    "title": "Ferry Transfer – Phuket Hotel to Phi Phi (Tonsai Pier) (Shared Transfer)",
     "cityId": 546,
     "cityName": "Phi Phi Island",
     "destinationId": 6,
@@ -5142,7 +6092,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-24 10:44:19",
-    "imageUrl": "/crmimage/ferry_1764225820.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-tonsai-shared-ferry.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 397,
@@ -5155,7 +6106,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-24 14:41:44",
-    "imageUrl": "/crmimage/Ferry_transfer_1764225838.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-airport-to-phi-phi.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 420,
@@ -5168,7 +6120,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-03 16:26:00",
-    "imageUrl": "/crmimage/Ferry_Boat_1791809065.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-ao-por-phuket-catamaran.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 495,
@@ -5181,7 +6134,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-22 17:00:02",
-    "imageUrl": "/crmimage/Sunset_Island_1791809160.jpg"
+    "imageUrl": "/crmimage/Sunset_Island_1791809160.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 51,
@@ -5194,7 +6148,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_transfer_1764225900.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-airport-hotel-drop.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 142,
@@ -5207,7 +6162,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/View_1763708000.png"
+    "imageUrl": "/crmimage/View_1763708000.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 48,
@@ -5220,7 +6176,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/local_1763707873.png"
+    "imageUrl": "/crmimage/local_1763707873.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 252,
@@ -5233,7 +6190,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/james_1763716230.png"
+    "imageUrl": "/crmimage/james_1763716230.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 49,
@@ -5246,7 +6204,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Dolphin_show_1763708084.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-dolphin-bay.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 50,
@@ -5259,7 +6218,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/tiger_big_1763708059.png"
+    "imageUrl": "/crmimage/tiger_big_1763708059.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 593,
@@ -5272,7 +6232,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "05:30 PM",
     "createdAt": "2026-04-06 17:29:18",
-    "imageUrl": "/crmimage/Kingdom_of_Lights_1791800636.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-wat-chalong.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 143,
@@ -5285,7 +6246,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Fantasea_1763708532.png"
+    "imageUrl": "/crmimage/Fantasea_1763708532.png",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 646,
@@ -5298,7 +6260,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": null,
     "createdAt": "2026-07-23 13:42:44",
-    "imageUrl": "/crmimage/Phuket_to_Phi_Phi_Island_Transfer_by_Ferry_1791800778.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-phi-phi-ferry-pier.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 97,
@@ -5311,7 +6274,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hunuman_world_1791807247.jpeg"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-zipline.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 660,
@@ -5324,7 +6288,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-14 16:50:01",
-    "imageUrl": "/crmimage/hotel_transfer_1791871358.jpg"
+    "imageUrl": "/crmimage/sightseeing/thailand-phuket-airport-krabi-hotel.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 663,
@@ -5337,7 +6302,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-14 16:58:35",
-    "imageUrl": "/crmimage/road_transfer_1764225993.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-to-phuket-road.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 665,
@@ -5350,7 +6316,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-10-14 17:24:23",
-    "imageUrl": "/crmimage/road_transfer_1764225993.png"
+    "imageUrl": "/crmimage/sightseeing/thailand-krabi-phuket-transfer-highway.jpg",
+    "destinationImageUrl": "/crmimage/covers/thailand.jpg"
   },
   {
     "id": 179,
@@ -5363,7 +6330,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ChatGPT_Image_Oct_16__2025__06_41_18_PM_1760620307.png"
+    "imageUrl": "/crmimage/sightseeing/uae-abu-dhabi-airport-arrival.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 180,
@@ -5376,7 +6344,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/al-falaj-race_1772519744.jpg"
+    "imageUrl": "/crmimage/al-falaj-race_1772519744.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 356,
@@ -5389,7 +6358,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-08 13:26:27",
-    "imageUrl": "/crmimage/Fly_1764226450.png"
+    "imageUrl": "/crmimage/sightseeing/uae-abu-dhabi-airport-departure.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 211,
@@ -5402,7 +6372,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.10.20_-_A_thrilling_view_of_Ferrari_World_in_Abu_Dhabi__featuring_the_iconic_red_roof_with_the_Ferrari_logo._The_scene_captures_high-speed_roller_coasters__ex_1760620124.jpg"
+    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.10.20_-_A_thrilling_view_of_Ferrari_World_in_Abu_Dhabi__featuring_the_iconic_red_roof_with_the_Ferrari_logo._The_scene_captures_high-speed_roller_coasters__ex_1760620124.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 181,
@@ -5415,7 +6386,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.12.09_-_A_stunning_view_of_Abu_Dhabi_city_tour_highlights__featuring_the_Sheikh_Zayed_Grand_Mosque__Emirates_Palace__Etihad_Towers__and_Corniche_Road._The_cit_1760619893.jpg"
+    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.12.09_-_A_stunning_view_of_Abu_Dhabi_city_tour_highlights__featuring_the_Sheikh_Zayed_Grand_Mosque__Emirates_Palace__Etihad_Towers__and_Corniche_Road._The_cit_1760619893.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 282,
@@ -5428,7 +6400,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791871358.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-abu-dhabi-to-dubai-highway.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 679,
@@ -5441,7 +6414,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:31 AM",
     "createdAt": "2026-11-04 15:47:51",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-abu-dhabi-louvre.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 86,
@@ -5454,7 +6428,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ChatGPT_Image_Oct_16__2025__06_41_18_PM_1760620338.png"
+    "imageUrl": "/crmimage/ChatGPT_Image_Oct_16__2025__06_41_18_PM_1760620338.png",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 89,
@@ -5467,7 +6442,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.12.30_-_A_stunning_view_of_Dubai_city_tour_highlights__featuring_the_Burj_Khalifa__Burj_Al_Arab__Palm_Jumeirah__and_Dubai_Marina._The_city_skyline_is_illumina_1760619951.jpg"
+    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.12.30_-_A_stunning_view_of_Dubai_city_tour_highlights__featuring_the_Burj_Khalifa__Burj_Al_Arab__Palm_Jumeirah__and_Dubai_Marina._The_city_skyline_is_illumina_1760619951.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 90,
@@ -5480,7 +6456,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "04:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Dubai_Skyline_at_Dusk_1760620033.jpg"
+    "imageUrl": "/crmimage/Dubai_Skyline_at_Dusk_1760620033.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 92,
@@ -5493,7 +6470,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "02:30 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Miracle_Graden_1760617612.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-global-village-dubai.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 96,
@@ -5506,7 +6484,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.12.09_-_A_stunning_view_of_Abu_Dhabi_city_tour_highlights__featuring_the_Sheikh_Zayed_Grand_Mosque__Emirates_Palace__Etihad_Towers__and_Corniche_Road._The_cit_1760620159.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-abu-dhabi-corniche-full-day.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 91,
@@ -5519,7 +6498,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Miracle_Graden_1760617612.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-miracle-garden.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 98,
@@ -5532,7 +6512,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sightseeing_98_1781163786.png"
+    "imageUrl": "/crmimage/sightseeing/uae-dolphinarium-show.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 99,
@@ -5545,7 +6526,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/darcey-beau-q8D7WZc40eA-unsplash_1760618132.jpg"
+    "imageUrl": "/crmimage/darcey-beau-q8D7WZc40eA-unsplash_1760618132.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 87,
@@ -5558,7 +6540,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "07:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Dubai_Dhow_Cruise_1760617921.jpg"
+    "imageUrl": "/crmimage/Dubai_Dhow_Cruise_1760617921.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 93,
@@ -5571,7 +6554,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "01:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Fly_1764226432.png"
+    "imageUrl": "/crmimage/sightseeing/uae-dubai-dxb-airport-departure.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 100,
@@ -5584,7 +6568,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
+    "imageUrl": "/crmimage/Dubai_Frame_1787996549.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 102,
@@ -5597,7 +6582,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "04:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/bed872846b6c9714_1787996919.jpg"
+    "imageUrl": "/crmimage/bed872846b6c9714_1787996919.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 106,
@@ -5610,7 +6596,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": "08:30 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ADF_1787997893.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-ferrari-world.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 107,
@@ -5623,7 +6610,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 3,
     "startTime": "11:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sightseeing_107_1781163856.png"
+    "imageUrl": "/crmimage/sightseeing/uae-museum-of-future.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 136,
@@ -5636,7 +6624,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 9,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/DALL__E_2025-10-16_18.12.09_-_A_stunning_view_of_Abu_Dhabi_city_tour_highlights__featuring_the_Sheikh_Zayed_Grand_Mosque__Emirates_Palace__Etihad_Towers__and_Corniche_Road._The_cit_1760620204.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-abu-dhabi-baps-mandir.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 185,
@@ -5649,7 +6638,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/oceanarium_1766209312.png"
+    "imageUrl": "/crmimage/sightseeing/uae-dubai-mall-aquarium.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 186,
@@ -5662,7 +6652,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Disposal_vehicle_1764075386.png"
+    "imageUrl": "/crmimage/sightseeing/uae-dubai-private-car-disposal.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 357,
@@ -5675,7 +6666,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-08 13:29:39",
-    "imageUrl": "/crmimage/SKY_WALK_1787998469.jpg"
+    "imageUrl": "/crmimage/SKY_WALK_1787998469.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 303,
@@ -5688,7 +6680,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 9,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sightseeing_1782392930_6a3d286213e2c.png"
+    "imageUrl": "/crmimage/sightseeing/uae-dubai-parks-resort.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 338,
@@ -5701,7 +6694,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-24 13:48:29",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-burj-al-arab.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 513,
@@ -5714,7 +6708,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2026-01-17 12:12:13",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-atlantis-chambers-aquarium.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 367,
@@ -5727,7 +6722,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-11-13 16:31:39",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-dubai-limo-skyline.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 191,
@@ -5740,7 +6736,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-skydive-palm-jumeirah.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 204,
@@ -5753,7 +6750,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "07:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/hotel_transfer_1791871358.jpg"
+    "imageUrl": "/crmimage/sightseeing/uae-sharjah-to-dubai-transfer.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 298,
@@ -5766,7 +6764,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sightseeing_1781261927_6a2be667ae677.png"
+    "imageUrl": "/crmimage/sightseeing/uae-yas-marina-abu-dhabi.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 148,
@@ -5779,7 +6778,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2.5,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-the-view-palm.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 301,
@@ -5792,7 +6792,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-ain-dubai.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 498,
@@ -5805,7 +6806,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "04:00 AM",
     "createdAt": "2025-12-24 17:14:12",
-    "imageUrl": "/crmimage/sightseeing_498_1781163959.png"
+    "imageUrl": "/crmimage/sightseeing/uae-desert-safari-bbq.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 683,
@@ -5818,7 +6820,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2026-11-06 11:02:58",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uae-atlantis-aquaventure.jpg",
+    "destinationImageUrl": "/crmimage/Dubai_Frame_1787996549.jpg"
   },
   {
     "id": 629,
@@ -5831,11 +6834,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-07-09 13:08:50",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/up-ayodhya-sarayu-ghat.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttar-pradesh.jpg"
   },
   {
     "id": 630,
-    "title": "Ayodhya → Varanasi stay",
+    "title": "Ayodhya to Varanasi Transfer & Stay",
     "cityId": 198,
     "cityName": "Varanasi",
     "destinationId": 26,
@@ -5844,11 +6848,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-07-09 13:09:32",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/up-varanasi-morning-boats.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttar-pradesh.jpg"
   },
   {
     "id": 631,
-    "title": "Varanasi Local →Ganga Aarti & Boat Ride",
+    "title": "Varanasi Local Sightseeing, Ganga Aarti & Boat Ride",
     "cityId": 198,
     "cityName": "Varanasi",
     "destinationId": 26,
@@ -5857,11 +6862,12 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-07-09 13:10:10",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/up-varanasi-ganga-aarti.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttar-pradesh.jpg"
   },
   {
     "id": 632,
-    "title": "Varanasi →Possible Sightseeing + Airport Drop",
+    "title": "Varanasi Sightseeing & Airport Drop",
     "cityId": 198,
     "cityName": "Varanasi",
     "destinationId": 26,
@@ -5870,7 +6876,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-07-09 13:10:44",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/up-sarnath-varanasi-stupa.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttar-pradesh.jpg"
   },
   {
     "id": 223,
@@ -5883,7 +6890,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-jim-corbett-river.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 224,
@@ -5896,7 +6904,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 4,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-jim-corbett-morning-safari.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 225,
@@ -5909,7 +6918,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-jim-corbett-tiger-safari.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 220,
@@ -5922,7 +6932,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 9,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-garhwal-hills-road.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 221,
@@ -5935,7 +6946,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-mussoorie-kempty.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 222,
@@ -5948,7 +6960,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-dehradun-fri.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 216,
@@ -5961,7 +6974,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 12,
     "startTime": "05:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-nainital-valley-arrival.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 217,
@@ -5974,7 +6988,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-ranikhet-himalayas.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 219,
@@ -5987,7 +7002,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-kainchi-dham-mukteshwar.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 218,
@@ -6000,7 +7016,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": null
+    "imageUrl": "/crmimage/sightseeing/uk-naini-lake-nainital.jpg",
+    "destinationImageUrl": "/crmimage/covers/uttarakhand.jpg"
   },
   {
     "id": 83,
@@ -6013,7 +7030,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/shutterstock788375635-1684471078365_1770709254.jpeg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-da-nang-dragon-bridge.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 85,
@@ -6026,7 +7044,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ban_hill_golden_bridage_1766321960.png"
+    "imageUrl": "/crmimage/ban_hill_golden_bridage_1766321960.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 84,
@@ -6039,7 +7058,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Marble_Mountain_and_Hoi_An_Ancient_Town_1766322398.png"
+    "imageUrl": "/crmimage/Marble_Mountain_and_Hoi_An_Ancient_Town_1766322398.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 95,
@@ -6052,7 +7072,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "06:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hoi_An_City_Evening_Tour__Ancient_Town_and_Japanese_Bridge__with_Lantern_Boat_Ride_1766323336.png"
+    "imageUrl": "/crmimage/Hoi_An_City_Evening_Tour__Ancient_Town_and_Japanese_Bridge__with_Lantern_Boat_Ride_1766323336.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 127,
@@ -6065,7 +7086,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "02:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Danang_city_tour_1766323009.png"
+    "imageUrl": "/crmimage/Danang_city_tour_1766323009.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 532,
@@ -6078,7 +7100,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 12:08:48",
-    "imageUrl": "/crmimage/4086a0cd-a5c7-45bc-aca2-216aefa23518_1770705528.png"
+    "imageUrl": "/crmimage/4086a0cd-a5c7-45bc-aca2-216aefa23518_1770705528.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 548,
@@ -6091,7 +7114,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-12 11:47:39",
-    "imageUrl": "/crmimage/images__1__1770877059.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-hai-van-pass.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 483,
@@ -6104,7 +7128,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-21 08:04:52",
-    "imageUrl": "/crmimage/Bay_Mau_Coconut_Forest___Hoi_An_Tour_1766322705.png"
+    "imageUrl": "/crmimage/Bay_Mau_Coconut_Forest___Hoi_An_Tour_1766322705.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 549,
@@ -6117,7 +7142,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-12 11:52:52",
-    "imageUrl": "/crmimage/image__1__1770877372.png"
+    "imageUrl": "/crmimage/image__1__1770877372.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 533,
@@ -6130,7 +7156,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 12:24:44",
-    "imageUrl": "/crmimage/Monkey_1770706484.png"
+    "imageUrl": "/crmimage/Monkey_1770706484.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 534,
@@ -6143,7 +7170,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 12:31:43",
-    "imageUrl": "/crmimage/coconut_forest_1770706903.png"
+    "imageUrl": "/crmimage/coconut_forest_1770706903.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 536,
@@ -6156,7 +7184,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 13:14:03",
-    "imageUrl": "/crmimage/Drop_to_Airport_1764226077.png"
+    "imageUrl": "/crmimage/sightseeing/vietnam-da-nang-airport-departure.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 543,
@@ -6169,7 +7198,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-11 10:54:50",
-    "imageUrl": "/crmimage/cruise_1791868608.jpg"
+    "imageUrl": "/crmimage/cruise_1791868608.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 481,
@@ -6182,7 +7212,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-21 08:02:35",
-    "imageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770710833.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-halong-overnight-junk.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 297,
@@ -6195,7 +7226,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hotel_transfer_1764226352.png"
+    "imageUrl": "/crmimage/sightseeing/vietnam-hanoi-noi-bai-arrival.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 13,
@@ -6208,7 +7240,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 8,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Hanoi_city_tour_1770707662.jpg"
+    "imageUrl": "/crmimage/Hanoi_city_tour_1770707662.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 128,
@@ -6221,7 +7254,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
+    "imageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 16,
@@ -6234,7 +7268,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "07:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/NINh_Binh_1770707416.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-ninh-binh-tam-coc.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 20,
@@ -6247,7 +7282,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": null,
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/airport_transfer_1791871482.jpg"
+    "imageUrl": "/crmimage/airport_transfer_1791871482.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 547,
@@ -6260,7 +7296,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-12 11:44:43",
-    "imageUrl": "/crmimage/images__1__1770876883.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-incense-village.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 482,
@@ -6273,7 +7310,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-21 08:03:52",
-    "imageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770711409.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-halong-limestone-morning.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 545,
@@ -6286,7 +7324,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-12 11:36:37",
-    "imageUrl": "/crmimage/images__1__1770876397.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-hanoi-old-quarter.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 544,
@@ -6299,7 +7338,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-12 11:33:44",
-    "imageUrl": "/crmimage/images__1__1770876224.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-hoan-kiem-hanoi.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 546,
@@ -6312,7 +7352,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-12 11:40:47",
-    "imageUrl": "/crmimage/images__1__1770876647.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-bat-trang-pottery.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 125,
@@ -6325,7 +7366,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 2,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ho_chi_mink_1770709605.jpg"
+    "imageUrl": "/crmimage/ho_chi_mink_1770709605.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 124,
@@ -6338,7 +7380,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 10,
     "startTime": "08:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/delta_melong_1770709885.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-mekong-delta.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 126,
@@ -6351,7 +7394,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "07:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/71770b76-7e21-4784-ad2b-9ea093ee31c2_1770710105.jpg"
+    "imageUrl": "/crmimage/71770b76-7e21-4784-ad2b-9ea093ee31c2_1770710105.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 129,
@@ -6364,7 +7408,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Drop_to_Airport_1764226314.png"
+    "imageUrl": "/crmimage/sightseeing/vietnam-ho-chi-minh-tan-son-nhat.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 537,
@@ -6377,7 +7422,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 13:30:11",
-    "imageUrl": "/crmimage/Exploring-Saigon-shopping-streets-in-Ho-Chi-Minh-City_1770710411.jpg"
+    "imageUrl": "/crmimage/Exploring-Saigon-shopping-streets-in-Ho-Chi-Minh-City_1770710411.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 538,
@@ -6390,7 +7436,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 18:07:01",
-    "imageUrl": "/crmimage/746053_1dd65eea6f87498ab912b513e191f222_mv2_1770727021.png"
+    "imageUrl": "/crmimage/746053_1dd65eea6f87498ab912b513e191f222_mv2_1770727021.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 539,
@@ -6403,7 +7450,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 18:11:14",
-    "imageUrl": "/crmimage/ume-atv_1770727274.png"
+    "imageUrl": "/crmimage/ume-atv_1770727274.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 541,
@@ -6416,7 +7464,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2026-02-10 18:31:55",
-    "imageUrl": "/crmimage/images__1__1770728515.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-bitexco-saigon.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 68,
@@ -6429,7 +7478,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/One-way_transfer_from_Phu_Quoc_Airport_to_Hotel_1766197972.png"
+    "imageUrl": "/crmimage/One-way_transfer_from_Phu_Quoc_Airport_to_Hotel_1766197972.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 67,
@@ -6442,7 +7492,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/4_island_1766197597.png"
+    "imageUrl": "/crmimage/4_island_1766197597.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 69,
@@ -6455,7 +7506,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Phu_Quoc_1791870617.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-phu-quoc-coast.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 72,
@@ -6468,7 +7520,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 7,
     "startTime": "09:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/ChatGPT_Image_Dec_20__2025__07_33_49_AM_1766196254.png"
+    "imageUrl": "/crmimage/ChatGPT_Image_Dec_20__2025__07_33_49_AM_1766196254.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 71,
@@ -6481,7 +7534,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 1,
     "startTime": "12:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Fly_1764075752.png"
+    "imageUrl": "/crmimage/sightseeing/vietnam-phu-quoc-airport-departure.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 70,
@@ -6494,7 +7548,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 6,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/VindSafri_1766196461.png"
+    "imageUrl": "/crmimage/VindSafri_1766196461.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 154,
@@ -6507,7 +7562,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "10:00 AM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/vindworld_1766196619.png"
+    "imageUrl": "/crmimage/vindworld_1766196619.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 155,
@@ -6520,7 +7576,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "03:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/sunset_twon_1766197093.png"
+    "imageUrl": "/crmimage/sunset_twon_1766197093.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 174,
@@ -6533,7 +7590,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": 5,
     "startTime": "04:00 PM",
     "createdAt": "2025-10-11 15:26:37",
-    "imageUrl": "/crmimage/Grand_wordl_1766196814.png"
+    "imageUrl": "/crmimage/Grand_wordl_1766196814.png",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   },
   {
     "id": 480,
@@ -6546,7 +7604,8 @@ export const INITIAL_MASTER_SIGHTSEEING: MasterSightseeingRecord[] = [
     "estimatedHours": null,
     "startTime": null,
     "createdAt": "2025-12-20 08:04:24",
-    "imageUrl": "/crmimage/hotel_transfer_1791871358.jpg"
+    "imageUrl": "/crmimage/sightseeing/vietnam-phu-quoc-palm-hotel-transfer.jpg",
+    "destinationImageUrl": "/crmimage/Halong_Bay_Highlights_Day_Tour_with_Lunch_1770707990.jpg"
   }
 ];
 
@@ -6554,9 +7613,17 @@ export function toMasterSightseeingEntity(
   record: MasterSightseeingRecord
 ): MasterSightseeingItem {
   const hrs = record.estimatedHours != null && record.estimatedHours > 0 ? record.estimatedHours : undefined;
+  const resolvedDestImageUrl =
+    resolveCrmImageUrl(record.destinationImageUrl) ||
+    resolveSightseeingDestinationImageUrl(record.destinationName);
   const resolvedImageUrl =
     resolveCrmImageUrl(record.imageUrl) ||
-    getSightseeingPhoto(record.title, record.cityName, record.destinationName);
+    getSightseeingPhoto(
+      record.title,
+      record.cityName,
+      record.destinationName,
+      resolvedDestImageUrl
+    );
   return {
     id: String(record.id),
     destinationId: record.destinationId,
@@ -6569,6 +7636,7 @@ export function toMasterSightseeingEntity(
     estimatedHours: hrs,
     startTime: record.startTime || undefined,
     imageUrl: resolvedImageUrl,
+    destinationImageUrl: resolvedDestImageUrl,
     createdAt: record.createdAt || '2026-01-01 00:00:00',
   };
 }
@@ -6605,6 +7673,12 @@ export function cleanSightseeingTitle(title: string): string {
   cleaned = cleaned
     .replace(/Transfer to Krabi Hote$/i, 'Transfer to Krabi Hotel')
     .replace(/Solang Valley s Atal Tunnel Excursion/i, 'Solang Valley & Atal Tunnel Excursion')
+    .replace(/Dinner Cruise-Chao Phraya Princes$/i, 'Dinner Cruise – Chao Phraya Princess')
+    .replace(/^BANGALORE TO WAYANAD$/i, 'Bangalore to Wayanad Transfer')
+    .replace(/^WAYANAD SIGHTSEEING$/i, 'Wayanad Local Sightseeing')
+    .replace(/^WAYANAD TO BANGALORE$/i, 'Wayanad to Bangalore Transfer')
+    .replace(/^GLASS BOTTOM BOAT WITH LUNCH$/i, 'Glass Bottom Boat with Lunch')
+    .replace(/^Bangkok-City Tour$/i, 'Bangkok City Tour')
     .replace(/\bAirpot\b/gi, 'Airport')
     .replace(/\baiport\b/gi, 'Airport')
     .replace(/\bIaipur\b/g, 'Jaipur')
@@ -6664,9 +7738,12 @@ export function mergeMasterSightseeingRecords(
     estimatedHours,
     startTime,
     imageUrl: preferCrmImageOrCustom(
-      primary.imageUrl,
+      isLegacyOrLowResSightseeingImage(primary.imageUrl) ? undefined : primary.imageUrl,
       resolveCrmImageUrl(secondary.imageUrl)
     ),
+    destinationImageUrl:
+      preferCrmImageOrCustom(primary.destinationImageUrl, secondary.destinationImageUrl) ||
+      resolveSightseeingDestinationImageUrl(destination),
     description: primary.description || secondary.description,
     remarks: primary.remarks || secondary.remarks,
     createdAt: primary.createdAt || secondary.createdAt || '2026-01-01 00:00:00',
@@ -6712,6 +7789,9 @@ export function deduplicateMasterSightseeing(
       .replace(/\s+/g, ' ')
       .trim();
 
+    const destCover =
+      resolveCrmImageUrl(raw.destinationImageUrl) ||
+      resolveSightseeingDestinationImageUrl(cleanedDest);
     const prepared: MasterSightseeingItem = {
       ...raw,
       id: String(raw.id || ''),
@@ -6719,8 +7799,11 @@ export function deduplicateMasterSightseeing(
       city: cleanedCity,
       destination: cleanedDest,
       imageUrl:
-        resolveCrmImageUrl(raw.imageUrl) ||
-        getSightseeingPhoto(cleanedTitle, cleanedCity, cleanedDest),
+        (isLegacyOrLowResSightseeingImage(raw.imageUrl)
+          ? undefined
+          : resolveCrmImageUrl(raw.imageUrl)) ||
+        getSightseeingPhoto(cleanedTitle, cleanedCity, cleanedDest, destCover),
+      destinationImageUrl: destCover,
     };
     if (!prepared.title || isJunkSightseeingTitle(prepared.title)) continue;
 
@@ -6783,11 +7866,105 @@ const LEGACY_SIGHTSEEING_MISMATCHED_IMAGE_FRAGMENTS: Record<string, string> = {
   '71': '5a848338a9258f7025933044d2e15ec9_1770720634',
 };
 
+export function ensureUniqueMasterSightseeingImages(
+  items: MasterSightseeingItem[],
+  masterDestinations: MasterDestination[] = [],
+  pdfCoverPhotos?: PdfCoverPhoto[]
+): MasterSightseeingItem[] {
+  const ownerByUrl = new Map<string, string>();
+  for (const item of items) {
+    if (!item) continue;
+    const idStr = String(item.id || '').trim();
+    const cur = resolveCrmImageUrl(item.imageUrl) || '';
+    if (!cur) continue;
+    if (isUserUploadedSightseeingImage(cur)) {
+      const low = cur.toLowerCase();
+      if (!ownerByUrl.has(low)) ownerByUrl.set(low, idStr);
+      continue;
+    }
+    const authMatch = AUTHORITATIVE_SIGHTSEEING_BY_ID.get(idStr);
+    if (authMatch?.imageUrl) {
+      ownerByUrl.set(authMatch.imageUrl.toLowerCase(), idStr);
+    }
+  }
+
+  const usedUrls = new Set<string>();
+  return items.map((item) => {
+    const idStr = String(item.id || '').trim();
+    const syncedDestImg =
+      resolveSightseeingDestinationImageUrl(
+        item.destination || '',
+        masterDestinations,
+        pdfCoverPhotos
+      ) || item.destinationImageUrl;
+
+    const rawCur = String(item.imageUrl || '').trim();
+    if (isUserUploadedSightseeingImage(rawCur)) {
+      usedUrls.add(rawCur.toLowerCase());
+      return {
+        ...item,
+        imageUrl: rawCur,
+        destinationImageUrl: syncedDestImg || item.destinationImageUrl,
+      };
+    }
+
+    const cur = resolveCrmImageUrl(rawCur) || '';
+    const lowCur = cur.toLowerCase();
+    const reservedOwner = ownerByUrl.get(lowCur);
+    const canKeepCurrent =
+      Boolean(cur) &&
+      !isLegacyOrLowResSightseeingImage(cur) &&
+      !usedUrls.has(lowCur) &&
+      (!reservedOwner || reservedOwner === idStr);
+
+    let nextImg = cur;
+    if (!canKeepCurrent) {
+      const authMatch =
+        AUTHORITATIVE_SIGHTSEEING_BY_ID.get(idStr) ||
+        AUTHORITATIVE_SIGHTSEEING_BY_KEY.get(
+          normalizeSightseeingDedupKey(item.city || '', item.title)
+        );
+      if (authMatch?.imageUrl && !usedUrls.has(authMatch.imageUrl.toLowerCase())) {
+        nextImg = authMatch.imageUrl;
+      } else {
+        nextImg = getSightseeingPhoto(
+          item.title,
+          item.city || '',
+          item.destination || '',
+          syncedDestImg,
+          usedUrls
+        );
+      }
+    }
+
+    if (nextImg) {
+      usedUrls.add(nextImg.toLowerCase());
+    }
+
+    return {
+      ...item,
+      imageUrl: nextImg,
+      destinationImageUrl: syncedDestImg || item.destinationImageUrl,
+    };
+  });
+}
+
 export function mergeWithInitialMasterSightseeing(
-  stored: MasterSightseeingItem[]
+  stored: MasterSightseeingItem[],
+  masterDestinations: MasterDestination[] = [],
+  pdfCoverPhotos?: PdfCoverPhoto[],
+  forceSync = false
 ): MasterSightseeingItem[] {
   if (!Array.isArray(stored) || stored.length === 0) {
-    return INITIAL_MASTER_SIGHTSEEING_ENTITIES;
+    return ensureUniqueMasterSightseeingImages(
+      syncMasterSightseeingDestinationImages(
+        INITIAL_MASTER_SIGHTSEEING_ENTITIES,
+        masterDestinations,
+        pdfCoverPhotos
+      ),
+      masterDestinations,
+      pdfCoverPhotos
+    );
   }
 
   const normalizedInput = stored
@@ -6804,11 +7981,34 @@ export function mergeWithInitialMasterSightseeing(
         AUTHORITATIVE_SIGHTSEEING_BY_KEY.get(
           normalizeSightseeingDedupKey(item.city || '', item.title)
         );
+      const syncedDestImg = resolveSightseeingDestinationImageUrl(
+        item.destination || authMatch?.destination || '',
+        masterDestinations,
+        pdfCoverPhotos
+      );
+      const userUploaded = isUserUploadedSightseeingImage(item.imageUrl);
+      const isUpgradeNeeded =
+        !userUploaded &&
+        (forceSync ||
+          hasKnownMismatch ||
+          isLegacyOrLowResSightseeingImage(item.imageUrl) ||
+          Boolean(authMatch?.imageUrl));
+      const upgradedImg = userUploaded
+        ? String(item.imageUrl).trim()
+        : isUpgradeNeeded
+          ? authMatch?.imageUrl ||
+            getSightseeingPhoto(
+              item.title,
+              item.city || '',
+              item.destination || authMatch?.destination || '',
+              syncedDestImg
+            )
+          : preferCrmImageOrCustom(item.imageUrl, authMatch?.imageUrl);
       return {
         ...item,
-        imageUrl: hasKnownMismatch
-          ? authMatch?.imageUrl
-          : preferCrmImageOrCustom(item.imageUrl, authMatch?.imageUrl),
+        imageUrl: upgradedImg,
+        destinationImageUrl:
+          syncedDestImg || authMatch?.destinationImageUrl || item.destinationImageUrl,
       };
     });
 
@@ -6824,11 +8024,56 @@ export function mergeWithInitialMasterSightseeing(
     return !seenIds.has(String(initItem.id)) && !seenKeys.has(key);
   });
 
-  if (missingInitial.length === 0 && sanitizedStored.length === stored.length) {
-    return sanitizedStored;
-  }
+  const combined =
+    missingInitial.length === 0
+      ? sanitizedStored
+      : deduplicateMasterSightseeing([...sanitizedStored, ...missingInitial]);
 
-  return deduplicateMasterSightseeing([...sanitizedStored, ...missingInitial]);
+  return ensureUniqueMasterSightseeingImages(
+    syncMasterSightseeingDestinationImages(
+      combined,
+      masterDestinations,
+      pdfCoverPhotos
+    ),
+    masterDestinations,
+    pdfCoverPhotos
+  );
+}
+
+export function syncMasterSightseeingDestinationImages(
+  items: MasterSightseeingItem[],
+  masterDestinations: MasterDestination[] = [],
+  pdfCoverPhotos?: PdfCoverPhoto[]
+): MasterSightseeingItem[] {
+  const synced = items.map((item) => {
+    const syncedDestImg = resolveSightseeingDestinationImageUrl(
+      item.destination || '',
+      masterDestinations,
+      pdfCoverPhotos
+    );
+    if (isUserUploadedSightseeingImage(item.imageUrl)) {
+      return {
+        ...item,
+        destinationImageUrl: syncedDestImg || item.destinationImageUrl,
+      };
+    }
+    const currentImg = resolveCrmImageUrl(item.imageUrl);
+    const nextImg =
+      !currentImg || isLegacyOrLowResSightseeingImage(currentImg)
+        ? getSightseeingPhoto(
+            item.title,
+            item.city || '',
+            item.destination || '',
+            syncedDestImg
+          )
+        : currentImg;
+    return {
+      ...item,
+      imageUrl: nextImg,
+      destinationImageUrl: syncedDestImg || item.destinationImageUrl,
+    };
+  });
+  return ensureUniqueMasterSightseeingImages(synced, masterDestinations, pdfCoverPhotos);
 }
 
 export interface SearchMasterSightseeingOptions {

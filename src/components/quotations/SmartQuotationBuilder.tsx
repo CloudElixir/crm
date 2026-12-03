@@ -35,8 +35,13 @@ import { CruiseSelectCombobox } from '@/components/common/CruiseSelectCombobox';
 import { VehicleSelectCombobox } from '@/components/common/VehicleSelectCombobox';
 import { useQuotation } from '@/context/QuotationContext';
 import { resolveAirlineBrandMeta } from '@/data/masterAirlines';
+import { resolveDestinationHeroImage } from '@/data/destinationHeroImages';
 import { searchMasterHotels } from '@/data/masterHotels';
-import { getSightseeingPhoto } from '@/data/masterSightseeing';
+import {
+  getSightseeingPhoto,
+  resolveItineraryActivityPhoto,
+  resolveSightseeingDestinationImageUrl,
+} from '@/data/masterSightseeing';
 import { getCruisePhoto, stripHtmlToPlainText } from '@/data/masterCruises';
 import {
   resolveVehicleDisplayMeta,
@@ -373,7 +378,49 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
   onSaveAsTemplate,
   onSaveAndPreviewPdf,
 }) => {
-  const { masterHotels, masterCruises, masterVehicles, masterAirlines, addAddonService } = useQuotation();
+  const {
+    masterHotels,
+    masterCruises,
+    masterVehicles,
+    masterAirlines,
+    masterDestinations,
+    pdfCoverPhotos,
+    masterSightseeing: ctxMasterSightseeing,
+    addAddonService,
+  } = useQuotation();
+
+  const exactDestCoverUrl =
+    resolveCrmImageUrl(coverImageUrl) ||
+    resolveDestinationHeroImage({
+      destination: customDestination,
+      title: itineraryPackageName || quotationTitle,
+      cities: hotelOptions.flatMap((opt) =>
+        (opt.hotels || []).map((h: any) => h.city).filter(Boolean)
+      ),
+      customCoverImageUrl: coverImageUrl,
+      pdfCoverPhotos,
+      masterDestinations,
+    }).imageUrl ||
+    resolveSightseeingDestinationImageUrl(
+      customDestination,
+      masterDestinations,
+      pdfCoverPhotos
+    );
+
+  const resolveDayDestFallback = (day: any): string => {
+    const dayDest =
+      day?.destination && day.destination !== customDestination
+        ? day.destination
+        : '';
+    if (dayDest) {
+      return resolveSightseeingDestinationImageUrl(
+        dayDest,
+        masterDestinations,
+        pdfCoverPhotos
+      );
+    }
+    return exactDestCoverUrl;
+  };
 
   const [newAddonName, setNewAddonName] = useState('');
   const [newAddonPrice, setNewAddonPrice] = useState<number>(0);
@@ -1984,7 +2031,32 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
               >
                 {/* Day Header */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+                    {(() => {
+                      const dayDestFallback = resolveDayDestFallback(day);
+                      const dayCircleSrc = resolveItineraryActivityPhoto({
+                        activityName: day.activities?.[0]?.activityName || day.title,
+                        dayTitle: day.title,
+                        city: day.city || customDestination,
+                        destination: day.destination || customDestination,
+                        explicitImageUrl: day.imageUrl || day.activities?.[0]?.imageUrl,
+                        masterSightseeing: ctxMasterSightseeing,
+                        masterDestinations,
+                        pdfCoverPhotos,
+                        fallbackDestinationImageUrl: dayDestFallback,
+                      });
+                      return (
+                        <div className="w-11 h-11 rounded-full p-0.5 ring-2 ring-[#1D63B8] bg-white dark:bg-[#151B2E] shadow-2xs shrink-0 overflow-hidden">
+                          <img
+                            src={resolveCrmImageUrl(dayCircleSrc) || dayDestFallback}
+                            alt={day.title || `Day ${day.dayNumber}`}
+                            loading="lazy"
+                            onError={(e) => handleImageFallbackError(e, dayDestFallback)}
+                            className="rounded-full object-cover w-full h-full"
+                          />
+                        </div>
+                      );
+                    })()}
                     <input
                       type="text"
                       value={day.title}
@@ -2086,27 +2158,52 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
 
                 {/* Activities list for this day */}
                 <div className="space-y-2 pt-1">
-                  {day.activities?.map((act: any, actIdx: number) => (
+                  {day.activities?.map((act: any, actIdx: number) => {
+                    const actThumbUrl = resolveItineraryActivityPhoto({
+                      activityName: act.activityName,
+                      dayTitle: day.title,
+                      city: day.city || customDestination,
+                      destination: customDestination,
+                      explicitImageUrl: act.imageUrl,
+                      masterSightseeing: ctxMasterSightseeing,
+                      masterDestinations,
+                      pdfCoverPhotos,
+                      fallbackDestinationImageUrl: exactDestCoverUrl,
+                    });
+                    return (
                     <div
                       key={act.id || actIdx}
                       className="p-3 rounded-lg border border-[#E2E8F0] dark:border-[#232C47] bg-white dark:bg-[#151B2E] flex items-start justify-between gap-3"
                     >
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] font-bold text-[#5B46F6] dark:text-[#818CF8]">
-                            {act.startTime || '09:00 AM'}
-                          </span>
-                          <span className="font-bold text-[12.5px] text-[#0F172A] dark:text-white">
-                            {act.activityName}
-                          </span>
+                      <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                        <div className="w-11 h-11 rounded-full p-0.5 ring-1 ring-[#1D63B8]/40 bg-white dark:bg-[#151B2E] shrink-0 overflow-hidden mt-0.5">
+                          <img
+                            src={resolveCrmImageUrl(actThumbUrl) || resolveDayDestFallback(day)}
+                            alt={act.activityName || day.title}
+                            loading="lazy"
+                            onError={(e) =>
+                              handleImageFallbackError(e, resolveDayDestFallback(day))
+                            }
+                            className="rounded-full object-cover w-full h-full"
+                          />
                         </div>
-                        {act.bullets && act.bullets.length > 0 && (
-                          <ul className="mt-1 list-disc list-inside text-[11.5px] text-[#64748B] dark:text-[#8E98B8] space-y-0.5">
-                            {act.bullets.slice(0, 2).map((b: string, bIdx: number) => (
-                              <li key={bIdx}>{b}</li>
-                            ))}
-                          </ul>
-                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[11px] font-bold text-[#5B46F6] dark:text-[#818CF8]">
+                              {act.startTime || '09:00 AM'}
+                            </span>
+                            <span className="font-bold text-[12.5px] text-[#0F172A] dark:text-white truncate">
+                              {act.activityName}
+                            </span>
+                          </div>
+                          {act.bullets && act.bullets.length > 0 && (
+                            <ul className="mt-1 list-disc list-inside text-[11.5px] text-[#64748B] dark:text-[#8E98B8] space-y-0.5">
+                              {act.bullets.slice(0, 2).map((b: string, bIdx: number) => (
+                                <li key={bIdx}>{b}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -2139,7 +2236,8 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
 
                   {/* Quick-Add Sightseeing Bar for this day (Phase 111) */}
                   <div className="flex flex-wrap items-center gap-2 pt-1.5">
@@ -2165,11 +2263,13 @@ export const SmartQuotationBuilder: React.FC<SmartQuotationBuilderProps> = ({
                           : item.title;
                         const photo =
                           resolvedPhotoUrl ||
-                          item.imageUrl ||
+                          resolveCrmImageUrl(item.imageUrl) ||
+                          resolveCrmImageUrl(item.destinationImageUrl) ||
                           getSightseeingPhoto(
                             item.title,
                             item.city || day.city || '',
-                            item.destination || customDestination
+                            item.destination || customDestination,
+                            item.destinationImageUrl || exactDestCoverUrl
                           );
 
                         setItineraryDays((prev) =>

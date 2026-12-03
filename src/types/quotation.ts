@@ -575,6 +575,8 @@ export interface Vendor {
 export interface MasterCity {
   id: string;
   countryId?: number;
+  destinationId?: string;
+  destinationName?: string;
   name: string;
   country: string;
   airportCode: string;
@@ -600,6 +602,7 @@ export interface MasterDestination {
   citiesCount: number;
   cities?: string[];
   imageUrl?: string;
+  coverImageUrl?: string;
   policies?: DestinationPolicies;
   createdAt: string;
 }
@@ -697,6 +700,7 @@ export interface MasterSightseeingItem {
   estimatedHours?: number;
   startTime?: string;
   imageUrl?: string;
+  destinationImageUrl?: string;
   description?: string;
   remarks?: string;
   createdAt: string;

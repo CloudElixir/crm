@@ -48,12 +48,17 @@ import {
   findDuplicateMasterSightseeing,
   getSightseeingPhoto,
   isJunkSightseeingTitle,
+  resolveSightseeingDestinationImageUrl,
 } from '@/data/masterSightseeing';
 import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
+import {
+  doesCityBelongToDestination,
+  filterCitiesStrictlyByDestination,
+} from '@/data/masterDestinations';
 
 export const SightseeingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { authUser, masterSightseeing, masterDestinations, masterCities, addSightseeing, updateSightseeing, deleteSightseeing } = useQuotation();
+  const { authUser, masterSightseeing, masterDestinations, masterCities, pdfCoverPhotos, addSightseeing, updateSightseeing, deleteSightseeing } = useQuotation();
 
   // Role Gate: Agency Admin Only -> redirect to /dashboard
   const isAdmin = authUser?.role === 'Agency Admin' || authUser?.role === 'Company Admin' || (authUser?.role as any) === 'admin';
@@ -666,29 +671,35 @@ export const SightseeingPage: React.FC = () => {
                                 >
                                   {/* SIGHTSEEING */}
                                   <div className="col-span-6 flex items-center gap-3 min-w-0">
-                                    <img
-                                      src={
+                                    {(() => {
+                                      const destCoverFallback =
+                                        resolveCrmImageUrl(item.destinationImageUrl) ||
+                                        resolveSightseeingDestinationImageUrl(
+                                          item.destination,
+                                          masterDestinations,
+                                          pdfCoverPhotos
+                                        );
+                                      const thumbSrc =
                                         resolveCrmImageUrl(item.imageUrl) ||
                                         getSightseeingPhoto(
                                           item.title,
                                           item.city,
-                                          item.destination
-                                        )
-                                      }
-                                      alt={item.title}
-                                      loading="lazy"
-                                      onError={(e) =>
-                                        handleImageFallbackError(
-                                          e,
-                                          getSightseeingPhoto(
-                                            item.title,
-                                            item.city,
-                                            item.destination
-                                          )
-                                        )
-                                      }
-                                      className="w-9 h-9 rounded-full object-cover border border-[#E2E8F0] dark:border-[#26304D] shrink-0"
-                                    />
+                                          item.destination,
+                                          destCoverFallback
+                                        ) ||
+                                        destCoverFallback;
+                                      return (
+                                        <img
+                                          src={thumbSrc}
+                                          alt={item.title}
+                                          loading="lazy"
+                                          onError={(e) =>
+                                            handleImageFallbackError(e, destCoverFallback)
+                                          }
+                                          className="w-9 h-9 rounded-full object-cover border border-[#E2E8F0] dark:border-[#26304D] shrink-0"
+                                        />
+                                      );
+                                    })()}
                                     <span className="text-[13px] font-semibold text-[#0F172A] dark:text-white truncate" title={item.title}>
                                       {item.title}
                                     </span>
@@ -827,21 +838,34 @@ export const SightseeingPage: React.FC = () => {
                 onChange={(e) => {
                   const newDest = e.target.value;
                   setFormDest(newDest);
-                  const destActivityCity = masterSightseeing.find(
-                    (s) => s.destination === newDest && s.city
-                  )?.city;
-                  if (destActivityCity) {
-                    setFormCity(destActivityCity);
-                  } else {
-                    const matchedDest = masterDestinations.find((d) => d.name === newDest);
-                    const countryMatch =
-                      matchedDest?.country ||
-                      (INITIAL_MASTER_COUNTRIES.some((c) => c.name === newDest) ? newDest : '');
-                    const firstCity = countryMatch
-                      ? masterCities.find((c) => c.country.toLowerCase() === countryMatch.toLowerCase())?.name
-                      : undefined;
-                    if (firstCity) setFormCity(firstCity);
+                  if (
+                    formCity &&
+                    doesCityBelongToDestination(
+                      formCity,
+                      newDest,
+                      masterCities,
+                      masterDestinations
+                    )
+                  ) {
+                    return;
                   }
+                  const scopedCities = filterCitiesStrictlyByDestination(
+                    masterCities,
+                    newDest,
+                    masterDestinations
+                  );
+                  const destActivityCity = masterSightseeing.find(
+                    (s) =>
+                      s.destination === newDest &&
+                      s.city &&
+                      doesCityBelongToDestination(
+                        s.city,
+                        newDest,
+                        masterCities,
+                        masterDestinations
+                      )
+                  )?.city;
+                  setFormCity(destActivityCity || scopedCities[0]?.name || '');
                 }}
                 className="w-full h-10 rounded-xl border border-[#E2E8F0] dark:border-[#26304D] bg-white dark:bg-[#111629] px-3.5 text-[13px] text-[#0F172A] dark:text-white focus:border-[#5B46F6] outline-hidden cursor-pointer"
               >
@@ -870,6 +894,7 @@ export const SightseeingPage: React.FC = () => {
               <CitySelectCombobox
                 value={formCity}
                 onChange={setFormCity}
+                destination={formDest}
                 country={
                   masterDestinations.find((d) => d.name === formDest)?.country ||
                   (INITIAL_MASTER_COUNTRIES.some(
@@ -960,24 +985,33 @@ export const SightseeingPage: React.FC = () => {
             </label>
             <div className="border-2 border-dashed border-[#E2E8F0] dark:border-[#26304D] rounded-2xl p-4 bg-[#F8FAFC] dark:bg-[#111629] flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
-                {formImage ? (
-                  <img
-                    src={resolveCrmImageUrl(formImage) || formImage}
-                    alt="Sightseeing preview"
-                    onError={(e) => handleImageFallbackError(e)}
-                    className="w-16 h-16 rounded-xl object-cover border border-[#E2E8F0] dark:border-[#26304D] shrink-0"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-xl bg-white dark:bg-[#151B2E] border border-[#E2E8F0] dark:border-[#26304D] flex items-center justify-center text-[#94A3B8] shrink-0">
-                    <ImageIcon className="w-6 h-6" />
-                  </div>
-                )}
+                {(() => {
+                  const drawerDestCover = resolveSightseeingDestinationImageUrl(
+                    formDest,
+                    masterDestinations,
+                    pdfCoverPhotos
+                  );
+                  const previewUrl =
+                    resolveCrmImageUrl(formImage) || formImage || drawerDestCover;
+                  return previewUrl ? (
+                    <img
+                      src={previewUrl}
+                      alt="Sightseeing preview"
+                      onError={(e) => handleImageFallbackError(e, drawerDestCover)}
+                      className="w-16 h-16 rounded-xl object-cover border border-[#E2E8F0] dark:border-[#26304D] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-xl bg-white dark:bg-[#151B2E] border border-[#E2E8F0] dark:border-[#26304D] flex items-center justify-center text-[#94A3B8] shrink-0">
+                      <ImageIcon className="w-6 h-6" />
+                    </div>
+                  );
+                })()}
                 <div>
                   <h4 className="text-[13px] font-semibold text-[#0F172A] dark:text-white">
-                    {formImage ? 'Current image' : 'Upload photo'}
+                    {formImage ? 'Current image' : `${formDest || 'Destination'} default cover`}
                   </h4>
                   <p className="text-[11.5px] text-[#64748B] dark:text-[#8E98B8]">
-                    JPG, PNG or GIF, up to 5 MB
+                    JPG, PNG or GIF, up to 5 MB (auto-uses {formDest || 'destination'} HD cover if not uploaded)
                   </p>
                 </div>
               </div>

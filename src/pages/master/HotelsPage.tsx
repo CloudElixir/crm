@@ -50,6 +50,10 @@ import {
   sanitizeHotelImageUrl,
 } from '@/data/masterHotels';
 import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
+import {
+  doesCityBelongToDestination,
+  filterCitiesStrictlyByDestination,
+} from '@/data/masterDestinations';
 
 export const HotelsPage: React.FC = () => {
   const { authUser, masterHotels, masterDestinations, masterCities, addHotel, updateHotel, deleteHotel } = useQuotation();
@@ -995,17 +999,36 @@ export const HotelsPage: React.FC = () => {
                 onChange={(e) => {
                   const newDest = e.target.value;
                   setFormDest(newDest);
-                  const matchingCities = masterHotels.filter((h) => h.destination === newDest).map((h) => h.city);
-                  if (matchingCities[0]) {
-                    setFormCity(matchingCities[0]);
-                  } else {
-                    const matchedDest = masterDestinations.find((d) => d.name === newDest);
-                    const countryMatch = matchedDest?.country || (INITIAL_MASTER_COUNTRIES.some((c) => c.name === newDest) ? newDest : '');
-                    const firstMasterCity = countryMatch
-                      ? masterCities.find((c) => c.country.toLowerCase() === countryMatch.toLowerCase())?.name
-                      : undefined;
-                    setFormCity(firstMasterCity || '');
+                  if (
+                    formCity &&
+                    doesCityBelongToDestination(
+                      formCity,
+                      newDest,
+                      masterCities,
+                      masterDestinations
+                    )
+                  ) {
+                    return;
                   }
+                  const scopedCities = filterCitiesStrictlyByDestination(
+                    masterCities,
+                    newDest,
+                    masterDestinations
+                  );
+                  const matchingCity = masterHotels
+                    .filter((h) => h.destination === newDest)
+                    .map((h) => h.city)
+                    .find(
+                      (c) =>
+                        c &&
+                        doesCityBelongToDestination(
+                          c,
+                          newDest,
+                          masterCities,
+                          masterDestinations
+                        )
+                    );
+                  setFormCity(matchingCity || scopedCities[0]?.name || '');
                 }}
                 className="w-full h-10 rounded-xl border border-[#E2E8F0] dark:border-[#26304D] bg-white dark:bg-[#111629] px-3 text-[13px] text-[#0F172A] dark:text-white focus:border-[#5B46F6] outline-hidden cursor-pointer"
               >
@@ -1034,6 +1057,7 @@ export const HotelsPage: React.FC = () => {
               <CitySelectCombobox
                 value={formCity}
                 onChange={setFormCity}
+                destination={formDest}
                 country={
                   masterDestinations.find((d) => d.name === formDest)?.country ||
                   (INITIAL_MASTER_COUNTRIES.some(

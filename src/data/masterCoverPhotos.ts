@@ -50,7 +50,7 @@ export const CRM_DESTINATION_LOCAL_IMAGES: Record<string, string> = {
   kerala: '/crmimage/covers/kerala.jpg',
   maharashtra: '/crmimage/covers/maharashtra.jpg',
   malaysia: '/crmimage/Malaysia_1763640718.jpg',
-  maldives: '/crmimage/hotel_590_1787234065.jpg',
+  maldives: '/crmimage/covers/maldives.jpg',
   mauritius: '/crmimage/covers/mauritius.jpg',
   meghalaya: '/crmimage/covers/meghalaya.jpg',
   nepal: '/crmimage/covers/nepal.jpg',
@@ -59,8 +59,8 @@ export const CRM_DESTINATION_LOCAL_IMAGES: Record<string, string> = {
   'north east': '/crmimage/covers/north-east.jpg',
   northeast: '/crmimage/covers/north-east.jpg',
   norway: '/crmimage/Norway_1766216501.png',
-  odisha: '/crmimage/Screenshot_2026-10-29_152303_1793267745.png',
-  odissa: '/crmimage/Screenshot_2026-10-29_152303_1793267745.png',
+  odisha: '/crmimage/covers/odisha.jpg',
+  odissa: '/crmimage/covers/odisha.jpg',
   oman: '/crmimage/covers/oman.jpg',
   ooty: '/crmimage/covers/ooty.jpg',
   philippines: '/crmimage/covers/philippines.jpg',
@@ -98,6 +98,8 @@ export const LEGACY_DESTINATION_LOWRES_URLS = new Set<string>([
   '/crmimage/screenshot_2026-10-09_152146_1791539544.png',
   '/crmimage/betaab_valley__aru_valley__and_chandanwari_1794502592.png',
   '/crmimage/chatgpt_image_nov_25__2025__11_08_05_am_1764049240.png',
+  '/crmimage/hotel_590_1787234065.jpg',
+  '/crmimage/screenshot_2026-10-29_152303_1793267745.png',
   '/crmimage/covers/maharashtra.png',
   '/crmimage/covers/meghalaya.png',
   '/crmimage/covers/nepal.png',
@@ -361,7 +363,8 @@ export function getDestinationDefaultCoverUrl(
     return dn === canon || (dc === canon && dc !== 'india');
   });
   if (matched) {
-    const resolvedMaster = matched.imageUrl ? resolveAuthoritativeCoverUrl(matched.imageUrl, undefined) : undefined;
+    const rawMasterUrl = matched.coverImageUrl || matched.imageUrl;
+    const resolvedMaster = rawMasterUrl ? resolveAuthoritativeCoverUrl(rawMasterUrl, undefined) : undefined;
     if (resolvedMaster) return resolvedMaster;
     const byMatchedName = CRM_DESTINATION_LOCAL_IMAGES[canonicalDestinationKey(matched.name)];
     if (byMatchedName) return byMatchedName;

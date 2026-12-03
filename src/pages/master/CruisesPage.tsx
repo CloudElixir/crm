@@ -41,9 +41,10 @@ import {
   stripHtmlToPlainText,
 } from '@/data/masterCruises';
 import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
+import { doesCityBelongToDestination } from '@/data/masterDestinations';
 
 export const CruisesPage: React.FC = () => {
-  const { authUser, masterCruises, addCruise, updateCruise, deleteCruise } = useQuotation();
+  const { authUser, masterCruises, masterCities, masterDestinations, addCruise, updateCruise, deleteCruise } = useQuotation();
 
   // Role Gate: Agency Admin Only -> redirect to /dashboard
   const isAdmin = authUser?.role === 'Agency Admin' || authUser?.role === 'Company Admin' || (authUser?.role as any) === 'admin';
@@ -504,7 +505,20 @@ export const CruisesPage: React.FC = () => {
               </label>
               <DestinationSelectCombobox
                 value={formDest}
-                onChange={setFormDest}
+                onChange={(newDest) => {
+                  setFormDest(newDest);
+                  if (
+                    formCity &&
+                    !doesCityBelongToDestination(
+                      formCity,
+                      newDest,
+                      masterCities,
+                      masterDestinations
+                    )
+                  ) {
+                    setFormCity('');
+                  }
+                }}
                 placeholder="e.g. Thailand, Vietnam, Singapore"
                 inputClassName="h-10 rounded-xl"
               />

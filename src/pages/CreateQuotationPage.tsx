@@ -81,7 +81,11 @@ import {
   normalizeAddonServiceKey,
   stripAddonFormatting,
 } from '@/data/masterAddonServices';
-import { findMasterDestinationMatch } from '@/data/masterDestinations';
+import {
+  doesCityBelongToDestination,
+  filterCitiesStrictlyByDestination,
+  findMasterDestinationMatch,
+} from '@/data/masterDestinations';
 import {
   findPrimaryCoverForDestination,
   getDestinationDefaultCoverUrl,
@@ -93,8 +97,9 @@ import {
 import {
   cleanSightseeingCity,
   cleanSightseeingTitle,
-  getSightseeingPhoto,
   isJunkSightseeingTitle,
+  resolveItineraryActivityPhoto,
+  resolveSightseeingDestinationImageUrl,
 } from '@/data/masterSightseeing';
 import { handleImageFallbackError, resolveCrmImageUrl } from '@/utils/crmImageRegistry';
 import { TaxCalculatorPanel } from '@/components/quotations/TaxCalculatorPanel';
@@ -147,6 +152,8 @@ interface ItineraryDayData {
   dayNumber: number;
   title: string;
   city?: string;
+  destination?: string;
+  imageUrl?: string;
   activities: ItineraryActivity[];
   breakfast: boolean;
   breakfastMode: 'No Transfer' | 'Include At Hotel' | 'With Transfer';
@@ -251,9 +258,12 @@ export const CreateQuotationPage: React.FC = () => {
     if (primaryMaster?.imageDataUrl) {
       return primaryMaster.imageDataUrl;
     }
+    const matchedMaster = findMasterDestinationMatch(clean, masterDestinations);
     return (
+      selectedDestObj?.coverImageUrl ||
       selectedDestObj?.imageUrl ||
-      findMasterDestinationMatch(clean, masterDestinations)?.imageUrl ||
+      matchedMaster?.coverImageUrl ||
+      matchedMaster?.imageUrl ||
       getDestinationDefaultCoverUrl(clean, masterDestinations)
     );
   };
@@ -437,6 +447,56 @@ export const CreateQuotationPage: React.FC = () => {
     if (!coverImageUrl.startsWith('data:')) {
       const boundPrimary = resolvePrimaryCoverForDest(nextDest, matched);
       setCoverImageUrl(boundPrimary);
+    }
+    const nextNorm = (nextDest || '').trim().toLowerCase();
+    if (
+      nextNorm &&
+      nextNorm !== 'all' &&
+      nextNorm !== 'all destinations' &&
+      nextNorm !== 'custom'
+    ) {
+      setHotelOptions((prev) =>
+        prev.map((opt) => ({
+          ...opt,
+          hotels: opt.hotels.map((h) =>
+            h.city &&
+            !doesCityBelongToDestination(
+              h.city,
+              nextDest,
+              masterCities,
+              masterDestinations
+            )
+              ? { ...h, city: '' }
+              : h
+          ),
+        }))
+      );
+      setItineraryDays((prev) =>
+        prev.map((day) =>
+          day.city &&
+          !doesCityBelongToDestination(
+            day.city,
+            nextDest,
+            masterCities,
+            masterDestinations
+          )
+            ? { ...day, city: '' }
+            : day
+        )
+      );
+      setFlightSectors((prev) =>
+        prev.map((sector) =>
+          sector.toSector &&
+          !doesCityBelongToDestination(
+            sector.toSector,
+            nextDest,
+            masterCities,
+            masterDestinations
+          )
+            ? { ...sector, toSector: '' }
+            : sector
+        )
+      );
     }
   };
   const [taxCalcMode, setTaxCalcMode] = useState<TaxCalcMode>('auto');
@@ -674,6 +734,22 @@ export const CreateQuotationPage: React.FC = () => {
 
   const handleAddHotelOption = () => {
     const newId = `opt-${hotelOptions.length + 1}`;
+    const keepKashmirDefaults =
+      !customDestination ||
+      doesCityBelongToDestination(
+        'Srinagar',
+        customDestination,
+        masterCities,
+        masterDestinations
+      );
+    const scopedCities = filterCitiesStrictlyByDestination(
+      masterCities,
+      customDestination,
+      masterDestinations
+    );
+    const firstScopedCity = scopedCities[0]?.name || '';
+    const secondScopedCity = scopedCities[1]?.name || firstScopedCity;
+
     setHotelOptions((prev) => [
       ...prev,
       {
@@ -681,8 +757,8 @@ export const CreateQuotationPage: React.FC = () => {
         title: `Luxury Package (Option ${hotelOptions.length + 1})`,
         hotels: [
           {
-            city: 'Srinagar',
-            hotelName: 'Vivanta Dal View (5 Star)',
+            city: keepKashmirDefaults ? 'Srinagar' : firstScopedCity,
+            hotelName: keepKashmirDefaults ? 'Vivanta Dal View (5 Star)' : '',
             starRating: 5,
             starCategory: '5 Star',
             ratingScore: 4.9,
@@ -690,18 +766,18 @@ export const CreateQuotationPage: React.FC = () => {
             checkInTime: '02:00 PM',
             checkOut: '2026-12-13',
             checkOutTime: '12:00 PM',
-            roomType: 'Deluxe Valley View',
+            roomType: 'Deluxe Room',
             mealPlan: 'Breakfast & Dinner (MAP)',
             nights: 3,
             amount: 0,
             isNonRefundable: false,
             isRefundable: true,
             refundableBefore: '2026-12-05',
-            remark: 'Complimentary high tea included',
+            remark: keepKashmirDefaults ? 'Complimentary high tea included' : '',
           },
           {
-            city: 'Pahalgam',
-            hotelName: 'Pine N Peak (5 Star)',
+            city: keepKashmirDefaults ? 'Pahalgam' : secondScopedCity,
+            hotelName: keepKashmirDefaults ? 'Pine N Peak (5 Star)' : '',
             starRating: 5,
             starCategory: '5 Star',
             ratingScore: 4.8,
@@ -709,14 +785,14 @@ export const CreateQuotationPage: React.FC = () => {
             checkInTime: '02:00 PM',
             checkOut: '2026-12-14',
             checkOutTime: '12:00 PM',
-            roomType: 'Pine View Suite',
+            roomType: 'Suite',
             mealPlan: 'Breakfast & Dinner (MAP)',
             nights: 1,
             amount: 0,
             isNonRefundable: false,
             isRefundable: true,
             refundableBefore: '2026-12-05',
-            remark: 'River facing suite requested',
+            remark: '',
           },
         ],
       },
@@ -892,31 +968,62 @@ export const CreateQuotationPage: React.FC = () => {
     showToast(`✨ AI generated detailed description for ${dayTitle}`);
   };
 
-  // Phase 77: Activity City Resolver
+  // Phase 77 & Phase 138: Destination-Scoped Activity City Resolver
   const getDayCity = (day: ItineraryDayData): string => {
     if (day.city && day.city.trim()) return day.city.trim();
-    const title = (day.title || '').toLowerCase();
-    if (title.includes('srinagar')) return 'Srinagar';
-    if (title.includes('gulmarg')) return 'Gulmarg';
-    if (title.includes('pahalgam')) return 'Pahalgam';
-    if (title.includes('sonamarg') || title.includes('sonmarg')) return 'Sonamarg';
-    if (title.includes('havelock')) return 'Havelock Island';
-    if (title.includes('neil')) return 'Neil Island';
-    if (title.includes('port blair')) return 'Port Blair';
-    if (title.includes('phuket')) return 'Phuket';
-    if (title.includes('krabi')) return 'Krabi';
-    if (title.includes('bangkok')) return 'Bangkok';
-    if (title.includes('bali') || title.includes('ubud')) return 'Bali';
-    if (title.includes('dubai')) return 'Dubai';
-    if (title.includes('singapore')) return 'Singapore';
-    if (title.includes('munnar')) return 'Munnar';
 
-    const matched = masterSightseeing.find((s) => s.city && title.includes(s.city.toLowerCase()));
+    const destNorm = (customDestination || '').trim().toLowerCase();
+    const hasScopedDest =
+      Boolean(destNorm) &&
+      destNorm !== 'all' &&
+      destNorm !== 'all destinations' &&
+      destNorm !== 'custom';
+    const scopedCities = hasScopedDest
+      ? filterCitiesStrictlyByDestination(
+          masterCities,
+          customDestination,
+          masterDestinations
+        )
+      : masterCities;
+
+    const title = (day.title || '').toLowerCase();
+    const allowedInDest = (candidate: string) =>
+      !hasScopedDest ||
+      doesCityBelongToDestination(
+        candidate,
+        customDestination,
+        masterCities,
+        masterDestinations
+      );
+
+    const matchedScoped = scopedCities.find(
+      (c) => c.name && title.includes(c.name.toLowerCase())
+    );
+    if (matchedScoped?.name) return matchedScoped.name;
+
+    if (title.includes('srinagar') && allowedInDest('Srinagar')) return 'Srinagar';
+    if (title.includes('gulmarg') && allowedInDest('Gulmarg')) return 'Gulmarg';
+    if (title.includes('pahalgam') && allowedInDest('Pahalgam')) return 'Pahalgam';
+    if ((title.includes('sonamarg') || title.includes('sonmarg')) && allowedInDest('Sonamarg')) return 'Sonamarg';
+    if (title.includes('havelock') && allowedInDest('Havelock Island')) return 'Havelock Island';
+    if (title.includes('neil') && allowedInDest('Neil Island')) return 'Neil Island';
+    if (title.includes('port blair') && allowedInDest('Port Blair')) return 'Port Blair';
+    if (title.includes('phuket') && allowedInDest('Phuket')) return 'Phuket';
+    if (title.includes('krabi') && allowedInDest('Krabi')) return 'Krabi';
+    if (title.includes('bangkok') && allowedInDest('Bangkok')) return 'Bangkok';
+    if ((title.includes('bali') || title.includes('ubud')) && allowedInDest('Bali')) return 'Bali';
+    if (title.includes('dubai') && allowedInDest('Dubai')) return 'Dubai';
+    if (title.includes('singapore') && allowedInDest('Singapore')) return 'Singapore';
+    if (title.includes('munnar') && allowedInDest('Munnar')) return 'Munnar';
+
+    const matched = masterSightseeing.find(
+      (s) => s.city && title.includes(s.city.toLowerCase()) && allowedInDest(s.city)
+    );
     if (matched?.city) return matched.city;
 
-    if (customDestination && customDestination !== 'All' && customDestination !== 'Custom') {
-      if (customDestination.toLowerCase().includes('kashmir')) return 'Srinagar';
-      return customDestination;
+    if (hasScopedDest) {
+      if (destNorm.includes('kashmir')) return 'Srinagar';
+      return scopedCities[0]?.name || '';
     }
     return 'Srinagar';
   };
@@ -995,6 +1102,7 @@ export const CreateQuotationPage: React.FC = () => {
       duration?: string;
       estimatedHours?: number;
       imageUrl?: string;
+      destinationImageUrl?: string;
       description?: string;
       remarks?: string;
     }
@@ -1002,13 +1110,24 @@ export const CreateQuotationPage: React.FC = () => {
     setItineraryDays((prev) =>
       prev.map((d) => {
         if (d.dayNumber !== dayNumber) return d;
-        const resolvedPhoto =
-          item.imageUrl ||
-          getSightseeingPhoto(
-            item.title,
-            item.city || getDayCity(d),
-            item.destination || customDestination
+        const resolvedDestCover =
+          item.destinationImageUrl ||
+          resolveSightseeingDestinationImageUrl(
+            item.destination || customDestination,
+            masterDestinations,
+            pdfCoverPhotos
           );
+        const resolvedPhoto = resolveItineraryActivityPhoto({
+          activityName: item.title,
+          dayTitle: d.title,
+          city: item.city || getDayCity(d),
+          destination: item.destination || customDestination,
+          explicitImageUrl: item.imageUrl,
+          masterSightseeing,
+          masterDestinations,
+          pdfCoverPhotos,
+          fallbackDestinationImageUrl: resolvedDestCover,
+        });
         const timingNote = formatMasterActivityTiming(item);
         const defaultBullet = timingNote ? `${item.title} (${timingNote})` : item.title;
         const nextBullets = item.description
@@ -1045,6 +1164,7 @@ export const CreateQuotationPage: React.FC = () => {
       duration?: string;
       estimatedHours?: number;
       imageUrl?: string;
+      destinationImageUrl?: string;
       description?: string;
       remarks?: string;
     },
@@ -1059,14 +1179,26 @@ export const CreateQuotationPage: React.FC = () => {
           ? item.description.split('\n').filter((l) => l.trim().length > 0)
           : [defaultBullet];
 
+        const resolvedDestCover =
+          item.destinationImageUrl ||
+          resolveSightseeingDestinationImageUrl(
+            item.destination || customDestination,
+            masterDestinations,
+            pdfCoverPhotos
+          );
         const photo =
           resolvedPhotoUrl ||
-          item.imageUrl ||
-          getSightseeingPhoto(
-            item.title,
-            item.city || getDayCity(d),
-            item.destination || customDestination
-          );
+          resolveItineraryActivityPhoto({
+            activityName: item.title,
+            dayTitle: d.title,
+            city: item.city || getDayCity(d),
+            destination: item.destination || customDestination,
+            explicitImageUrl: item.imageUrl,
+            masterSightseeing,
+            masterDestinations,
+            pdfCoverPhotos,
+            fallbackDestinationImageUrl: resolvedDestCover,
+          });
 
         const newAct: ItineraryActivity = {
           id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1133,6 +1265,11 @@ export const CreateQuotationPage: React.FC = () => {
 
     const activeDest = customDestination && customDestination !== 'All' ? customDestination : 'Kashmir';
     const cleanedCity = cleanSightseeingCity(quickAddTarget.city || '');
+    const destCover = resolveSightseeingDestinationImageUrl(
+      activeDest,
+      masterDestinations,
+      pdfCoverPhotos
+    );
     const newSightseeing = addSightseeing({
       title: cleanedTitle,
       destination: activeDest,
@@ -1142,6 +1279,7 @@ export const CreateQuotationPage: React.FC = () => {
       estimatedHours: Number(quickAddHours) || undefined,
       startTime: quickAddStartTime.trim() || undefined,
       imageUrl: quickAddImageUrl.trim() || undefined,
+      destinationImageUrl: destCover,
       description: quickAddDescription.trim(),
       remarks: '',
     });
@@ -1799,11 +1937,23 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
         title: d.title,
         city: dayCity,
         destination: dayCity,
-        imageUrl:
-          d.activities.find((a) => Boolean(a.imageUrl))?.imageUrl ||
-          (d.activities[0]?.activityName
-            ? getSightseeingPhoto(d.activities[0].activityName, dayCity, customDestination)
-            : undefined),
+        imageUrl: resolveItineraryActivityPhoto({
+          activityName: d.activities.find((a) => Boolean(a.activityName))?.activityName,
+          dayTitle: d.title,
+          city: dayCity,
+          destination: customDestination,
+          explicitImageUrl: d.activities.find((a) => Boolean(a.imageUrl))?.imageUrl,
+          masterSightseeing,
+          masterDestinations,
+          pdfCoverPhotos,
+          fallbackDestinationImageUrl:
+            resolvePrimaryCoverForDest(customDestination) ||
+            resolveSightseeingDestinationImageUrl(
+              customDestination,
+              masterDestinations,
+              pdfCoverPhotos
+            ),
+        }),
         description: d.activities
           .map((a) => a.bullets.map((b) => b.replace(/\.{2,}/g, '.').trim()).filter(Boolean).join('\n'))
           .filter(Boolean)
@@ -5454,7 +5604,43 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
                   className="rounded-2xl border border-[#BAE6FD] dark:border-[#1E3A8A] bg-[#F0F9FF]/50 dark:bg-[#111629] p-4.5 space-y-4 shadow-2xs text-left"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-[13.5px] font-bold text-[#0F172A] dark:text-white flex-1 mr-2">
+                    <div className="flex items-center gap-2.5 text-[13.5px] font-bold text-[#0F172A] dark:text-white flex-1 mr-2">
+                      {(() => {
+                        const dayCityName = day.city ?? getDayCity(day);
+                        const dayDestFallback =
+                          (day.destination && day.destination !== customDestination
+                            ? resolvePrimaryCoverForDest(day.destination)
+                            : '') ||
+                          resolveCrmImageUrl(coverImageUrl) ||
+                          resolvePrimaryCoverForDest(customDestination) ||
+                          resolveSightseeingDestinationImageUrl(
+                            day.destination || customDestination,
+                            masterDestinations,
+                            pdfCoverPhotos
+                          );
+                        const dayCirclePhoto = resolveItineraryActivityPhoto({
+                          activityName: day.activities?.[0]?.activityName || day.title,
+                          dayTitle: day.title,
+                          city: dayCityName,
+                          destination: day.destination || customDestination,
+                          explicitImageUrl: day.imageUrl || day.activities?.[0]?.imageUrl,
+                          masterSightseeing,
+                          masterDestinations,
+                          pdfCoverPhotos,
+                          fallbackDestinationImageUrl: dayDestFallback,
+                        });
+                        return (
+                          <div className="w-11 h-11 rounded-full p-0.5 ring-2 ring-[#1D63B8] bg-white dark:bg-[#151B2E] shadow-2xs shrink-0 overflow-hidden">
+                            <img
+                              src={resolveCrmImageUrl(dayCirclePhoto) || dayDestFallback}
+                              alt={day.title || `Day ${day.dayNumber}`}
+                              loading="lazy"
+                              onError={(e) => handleImageFallbackError(e, dayDestFallback)}
+                              className="rounded-full object-cover w-full h-full"
+                            />
+                          </div>
+                        );
+                      })()}
                       <Calendar className="w-4 h-4 text-[#0284C7] shrink-0" />
                       <input
                         type="text"
@@ -5623,37 +5809,44 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
                           <div className="flex items-center justify-between gap-3 pt-1">
                             <div className="flex items-center gap-2.5">
                               {(() => {
-                                const displayThumb =
-                                  act.imageUrl ||
-                                  (act.activityName
-                                    ? getSightseeingPhoto(
-                                        act.activityName,
-                                        day.city ?? getDayCity(day),
-                                        customDestination
-                                      )
-                                    : '');
-                                return displayThumb ? (
-                                  <img
-                                    src={resolveCrmImageUrl(displayThumb) || displayThumb}
-                                    alt={act.activityName || 'Activity'}
-                                    onError={(e) =>
-                                      handleImageFallbackError(
-                                        e,
-                                        getSightseeingPhoto(
-                                          act.activityName || '',
-                                          day.city ?? getDayCity(day),
-                                          customDestination
-                                        )
-                                      )
-                                    }
-                                    className="w-18 h-14 rounded-xl object-cover border border-[#E2E8F0] dark:border-[#232C47] shrink-0"
-                                  />
+                                const dayCityName = day.city ?? getDayCity(day);
+                                const destCoverFallback =
+                                  resolveCrmImageUrl(coverImageUrl) ||
+                                  resolvePrimaryCoverForDest(customDestination) ||
+                                  resolveSightseeingDestinationImageUrl(
+                                    day.destination || customDestination,
+                                    masterDestinations,
+                                    pdfCoverPhotos
+                                  );
+                                const displayThumb = resolveItineraryActivityPhoto({
+                                  activityName: act.activityName,
+                                  dayTitle: day.title,
+                                  city: dayCityName,
+                                  destination: day.destination || customDestination,
+                                  explicitImageUrl: act.imageUrl,
+                                  masterSightseeing,
+                                  masterDestinations,
+                                  pdfCoverPhotos,
+                                  fallbackDestinationImageUrl: destCoverFallback,
+                                });
+                                const resolvedSrc =
+                                  resolveCrmImageUrl(displayThumb) ||
+                                  displayThumb ||
+                                  destCoverFallback;
+                                return resolvedSrc ? (
+                                  <div className="w-12 h-12 rounded-full p-0.5 ring-1 ring-[#1D63B8]/40 bg-white dark:bg-[#151B2E] shrink-0 overflow-hidden">
+                                    <img
+                                      src={resolvedSrc}
+                                      alt={act.activityName || day.title || 'Activity'}
+                                      onError={(e) =>
+                                        handleImageFallbackError(e, destCoverFallback)
+                                      }
+                                      className="rounded-full object-cover w-full h-full"
+                                    />
+                                  </div>
                                 ) : (
-                                  <div className="w-18 h-14 rounded-xl bg-[#F8FAFC] dark:bg-[#111629] border border-dashed border-[#CBD5E1] dark:border-[#334155] flex flex-col items-center justify-center p-1 text-center shrink-0">
-                                    <Camera className="w-4 h-4 text-slate-400 mb-0.5" />
-                                    <span className="text-[9px] text-[#94A3B8] leading-tight select-none">
-                                      No image.<br />Use ✎ to add.
-                                    </span>
+                                  <div className="w-12 h-12 rounded-full bg-[#F8FAFC] dark:bg-[#111629] border border-dashed border-[#CBD5E1] dark:border-[#334155] flex items-center justify-center p-1 text-center shrink-0">
+                                    <Camera className="w-4 h-4 text-slate-400" />
                                   </div>
                                 );
                               })()}
@@ -5662,7 +5855,7 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
                                   {act.activityName}
                                 </span>
                                 <span className="text-[10px] text-slate-400">
-                                  {act.imageUrl ? 'Image uploaded' : 'No image set'}
+                                  {act.imageUrl ? 'Image uploaded' : 'HD synced photo'}
                                 </span>
                               </div>
                             </div>
@@ -7405,19 +7598,13 @@ Flight cancellation charges are as per the airline's policy (vary by fare type, 
       </datalist>
 
       <datalist id="city-names-list">
-        {masterCities?.map((c) => (
+        {filterCitiesStrictlyByDestination(
+          masterCities || [],
+          customDestination,
+          masterDestinations
+        ).map((c) => (
           <option key={c.id} value={c.name} />
         ))}
-        <option value="Srinagar" />
-        <option value="Pahalgam" />
-        <option value="Gulmarg" />
-        <option value="Sonamarg" />
-        <option value="Manali" />
-        <option value="Shimla" />
-        <option value="Leh / Ladakh" />
-        <option value="Goa" />
-        <option value="Munnar" />
-        <option value="Jaipur" />
       </datalist>
 
       <datalist id="destinations-list">

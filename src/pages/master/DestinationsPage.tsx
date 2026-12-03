@@ -179,7 +179,12 @@ export const DestinationsPage: React.FC = () => {
     setFormType(dest.type);
     setFormCities(dest.cities && dest.cities.length > 0 ? [...dest.cities] : [dest.name]);
     setCityInput('');
-    setFormImageUrl(dest.imageUrl || '');
+    setFormImageUrl(
+      dest.coverImageUrl ||
+        dest.imageUrl ||
+        DESTINATION_COVER_IMAGES[normalizeDestinationKey(dest.name)] ||
+        ''
+    );
     setActivePolicyTab('inclusions');
     setFormPolicies(
       dest.policies || {
@@ -260,16 +265,18 @@ export const DestinationsPage: React.FC = () => {
     if (!formName.trim() || !formCountry.trim()) return;
 
     const cleanName = cleanDestinationName(formName);
+    const resolvedImage =
+      formImageUrl ||
+      DESTINATION_COVER_IMAGES[normalizeDestinationKey(cleanName)] ||
+      undefined;
     const payload = {
       name: cleanName,
       country: cleanDestinationName(formCountry),
       type: formType,
       citiesCount: formCities.length > 0 ? formCities.length : 1,
       cities: formCities,
-      imageUrl:
-        formImageUrl ||
-        DESTINATION_COVER_IMAGES[normalizeDestinationKey(cleanName)] ||
-        undefined,
+      imageUrl: resolvedImage,
+      coverImageUrl: resolvedImage,
       policies: formPolicies,
     };
 
@@ -445,24 +452,26 @@ export const DestinationsPage: React.FC = () => {
                 >
                   {/* DESTINATION */}
                   <div className="col-span-4 flex items-center gap-3 min-w-0">
-                    {dest.imageUrl ? (
-                      <img
-                        src={resolveCrmImageUrl(dest.imageUrl) || dest.imageUrl}
-                        alt={dest.name}
-                        loading="lazy"
-                        onError={(e) =>
-                          handleImageFallbackError(
-                            e,
-                            DESTINATION_COVER_IMAGES[normalizeDestinationKey(dest.name)]
-                          )
-                        }
-                        className="w-9 h-9 rounded-xl object-cover shrink-0 border border-[#E2E8F0] dark:border-[#26304D] shadow-2xs"
-                      />
-                    ) : (
-                      <div className="w-9 h-9 rounded-xl bg-[#EEF2FF] dark:bg-[#1E2548] text-[#5B46F6] dark:text-[#818CF8] flex items-center justify-center shrink-0 font-bold">
-                        <MapPin className="w-4 h-4" />
-                      </div>
-                    )}
+                    {(() => {
+                      const rowFallback =
+                        DESTINATION_COVER_IMAGES[normalizeDestinationKey(dest.name)];
+                      const rowImg = resolveCrmImageUrl(
+                        dest.coverImageUrl || dest.imageUrl || rowFallback
+                      );
+                      return rowImg ? (
+                        <img
+                          src={rowImg}
+                          alt={dest.name}
+                          loading="lazy"
+                          onError={(e) => handleImageFallbackError(e, rowFallback)}
+                          className="w-9 h-9 rounded-full object-cover shrink-0 border border-[#E2E8F0] dark:border-[#26304D] shadow-2xs"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-[#EEF2FF] dark:bg-[#1E2548] text-[#5B46F6] dark:text-[#818CF8] flex items-center justify-center shrink-0 font-bold">
+                          <MapPin className="w-4 h-4" />
+                        </div>
+                      );
+                    })()}
                     <span className="text-[13.5px] font-bold text-[#0F172A] dark:text-white truncate">
                       {dest.name}
                     </span>

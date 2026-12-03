@@ -8,7 +8,9 @@ import {
   cleanSightseeingTitle,
   getSightseeingPhoto,
   isJunkSightseeingTitle,
+  isLegacyOrLowResSightseeingImage,
   normalizeSightseeingDedupKey,
+  resolveSightseeingDestinationImageUrl,
   searchMasterSightseeing,
 } from '@/data/masterSightseeing';
 import { normalizeLocationToken } from '@/data/masterHotels';
@@ -43,7 +45,7 @@ export const SightseeingSelectCombobox: React.FC<SightseeingSelectComboboxProps>
   size = 'sm',
   clearOnSelect = false,
 }) => {
-  const { masterSightseeing, addSightseeing } = useQuotation();
+  const { masterSightseeing, masterDestinations, pdfCoverPhotos, addSightseeing } = useQuotation();
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState(clearOnSelect ? '' : value);
@@ -167,9 +169,18 @@ export const SightseeingSelectCombobox: React.FC<SightseeingSelectComboboxProps>
     });
   }, [cleanDraftTitle, masterSightseeing, cleanCity]);
 
-  const resolveThumb = (item: MasterSightseeingItem): string =>
-    resolveCrmImageUrl(item.imageUrl) ||
-    getSightseeingPhoto(item.title, item.city, item.destination);
+  const resolveThumb = (item: MasterSightseeingItem): string => {
+    const destFallback =
+      resolveCrmImageUrl(item.destinationImageUrl) ||
+      resolveSightseeingDestinationImageUrl(
+        item.destination || destination,
+        masterDestinations,
+        pdfCoverPhotos
+      );
+    const own = resolveCrmImageUrl(item.imageUrl);
+    if (own && !isLegacyOrLowResSightseeingImage(own)) return own;
+    return getSightseeingPhoto(item.title, item.city, item.destination, destFallback) || destFallback;
+  };
 
   const handleSelect = (item: MasterSightseeingItem) => {
     const resolvedPhoto = resolveThumb(item);
@@ -188,7 +199,12 @@ export const SightseeingSelectCombobox: React.FC<SightseeingSelectComboboxProps>
     }
     const targetCity = cleanSightseeingCity(cleanCity || destination || 'City');
     const targetDest = (destination || cleanCity || 'Destination').trim();
-    const resolvedPhoto = getSightseeingPhoto(targetTitle, targetCity, targetDest);
+    const destCover = resolveSightseeingDestinationImageUrl(
+      targetDest,
+      masterDestinations,
+      pdfCoverPhotos
+    );
+    const resolvedPhoto = getSightseeingPhoto(targetTitle, targetCity, targetDest, destCover);
     const nextSeq =
       masterSightseeing.filter(
         (s) => normalizeLocationToken(s.city) === normalizeLocationToken(targetCity)
@@ -203,6 +219,7 @@ export const SightseeingSelectCombobox: React.FC<SightseeingSelectComboboxProps>
       estimatedHours: 4,
       startTime: '09:00 AM',
       imageUrl: resolvedPhoto,
+      destinationImageUrl: destCover,
     });
     setSearchTerm(clearOnSelect ? '' : created.title);
     setIsDirtyTyping(false);
@@ -334,7 +351,12 @@ export const SightseeingSelectCombobox: React.FC<SightseeingSelectComboboxProps>
                           onError={(e) =>
                             handleImageFallbackError(
                               e,
-                              getSightseeingPhoto(item.title, item.city, item.destination)
+                              resolveCrmImageUrl(item.destinationImageUrl) ||
+                                resolveSightseeingDestinationImageUrl(
+                                  item.destination || destination,
+                                  masterDestinations,
+                                  pdfCoverPhotos
+                                )
                             )
                           }
                           className="w-full h-full object-cover"

@@ -20,9 +20,17 @@ import {
   resolveDestinationHeroImage,
 } from '@/data/destinationHeroImages';
 import { getDestinationDefaultCoverUrl } from '@/data/masterCoverPhotos';
-import { sanitizeHotelImageUrl } from '@/data/masterHotels';
-import { findMasterDestinationMatch } from '@/data/masterDestinations';
-import { getSightseeingPhoto } from '@/data/masterSightseeing';
+import {
+  isAutoHotelPoolImage,
+  isDeprecatedOrStockHotelImage,
+  resolveHospitalityFallbackImage,
+  sanitizeHotelImageUrl,
+} from '@/data/masterHotels';
+import {
+  canonicalDestinationKey,
+  findMasterDestinationMatch,
+} from '@/data/masterDestinations';
+import { resolveItineraryActivityPhoto } from '@/data/masterSightseeing';
 import { resolveAirlineBrandMeta } from '@/data/masterAirlines';
 import {
   getCruisePhoto,
@@ -460,7 +468,7 @@ interface BrochureImgProps {
 }
 
 function BrochureImage({ src, alt, className, fallbackSrc }: BrochureImgProps) {
-  const safeFallback = fallbackSrc || DEFAULT_TRAVEL_HERO_IMAGE;
+  const safeFallback = resolveCrmImageUrl(fallbackSrc) || fallbackSrc || DEFAULT_TRAVEL_HERO_IMAGE;
   const resolvedInitial = resolveCrmImageUrl(src) || safeFallback;
   const [imgSrc, setImgSrc] = useState(resolvedInitial);
 
@@ -478,6 +486,8 @@ function BrochureImage({ src, alt, className, fallbackSrc }: BrochureImgProps) {
       onError={() => {
         if (imgSrc !== safeFallback) {
           setImgSrc(safeFallback);
+        } else if (imgSrc !== DEFAULT_TRAVEL_HERO_IMAGE) {
+          setImgSrc(DEFAULT_TRAVEL_HERO_IMAGE);
         }
       }}
     />
@@ -837,13 +847,16 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
     return `${stars[0]}–${stars[stars.length - 1]} Star Curated`;
   }, [allHotelsFlat]);
 
-  const resolveHotelThumbnail = (hotel: {
-    imageUrl?: string;
-    hotelName?: string;
-    city?: string;
-    starRating?: number;
-    starCategory?: string | number;
-  }): string => {
+  const resolveHotelThumbnail = (
+    hotel: {
+      imageUrl?: string;
+      hotelName?: string;
+      city?: string;
+      starRating?: number;
+      starCategory?: string | number;
+    },
+    excludeUrls?: Set<string>
+  ): string => {
     const cleanName = (hotel.hotelName || '')
       .replace(/\s*\(\d+\s*Star\)/i, '')
       .trim()
@@ -855,52 +868,104 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
         : Number(String(hotel.starCategory || '').replace(/\D+/g, '')) ||
           match?.starCategory ||
           4;
-    return sanitizeHotelImageUrl(
-      hotel.imageUrl,
-      {
+    const rawOwn = String(hotel.imageUrl || '').trim();
+    const isCustomUpload = /^(data:|blob:)/i.test(rawOwn);
+    const shouldPreferMaster =
+      Boolean(match?.imageUrl) &&
+      !isCustomUpload &&
+      (!rawOwn || isDeprecatedOrStockHotelImage(rawOwn) || isAutoHotelPoolImage(rawOwn));
+
+    let chosen = shouldPreferMaster && match?.imageUrl
+      ? sanitizeHotelImageUrl(
+          match.imageUrl,
+          {
+            hotelName: hotel.hotelName || match.name,
+            city: hotel.city || match.city,
+            destination: match.destination || quotation.destination,
+            starCategory: parsedStar,
+          },
+          match.imageUrl
+        )
+      : sanitizeHotelImageUrl(
+          hotel.imageUrl,
+          {
+            hotelName: hotel.hotelName || match?.name,
+            city: hotel.city || match?.city,
+            destination: match?.destination || quotation.destination,
+            starCategory: parsedStar,
+          },
+          match?.imageUrl ?? match?.imagePath
+        );
+
+    if (excludeUrls && excludeUrls.has(chosen) && !isCustomUpload) {
+      chosen = resolveHospitalityFallbackImage({
         hotelName: hotel.hotelName || match?.name,
         city: hotel.city || match?.city,
         destination: match?.destination || quotation.destination,
         starCategory: parsedStar,
-      },
-      match?.imageUrl ?? match?.imagePath
+        excludeUrls,
+      });
+    }
+    excludeUrls?.add(chosen);
+    return chosen;
+  };
+
+  const resolveDayDestinationFallback = (day: ItineraryDay): string => {
+    const dayDestCandidate =
+      day.destination &&
+      findMasterDestinationMatch(day.destination, masterDestinations)
+        ? day.destination
+        : day.city && findMasterDestinationMatch(day.city, masterDestinations)
+          ? day.city
+          : quotation.destination || day.destination;
+
+    const isSameAsQuotationDest =
+      !quotation.destination ||
+      canonicalDestinationKey(dayDestCandidate || '') ===
+        canonicalDestinationKey(quotation.destination || '');
+
+    const exactDayHero = resolveDestinationHeroImage({
+      destination: dayDestCandidate,
+      title: day.title,
+      cities: day.city
+        ? [day.city]
+        : day.destination
+          ? [day.destination]
+          : allCities,
+      customCoverImageUrl: isSameAsQuotationDest
+        ? quotation.coverImageUrl
+        : undefined,
+      pdfCoverPhotos,
+      masterDestinations,
+      selectedCoverPhotoUrl: isSameAsQuotationDest
+        ? selectedCoverPhotoUrl
+        : undefined,
+    }).imageUrl;
+
+    return (
+      resolveCrmImageUrl(exactDayHero) ||
+      resolveCrmImageUrl(heroResolution.imageUrl) ||
+      getDestinationDefaultCoverUrl(
+        dayDestCandidate || quotation.destination,
+        masterDestinations
+      )
     );
   };
 
   const resolveDayThumbnail = (day: ItineraryDay): string => {
-    const resolvedDayImg = resolveCrmImageUrl(day.imageUrl);
-    if (resolvedDayImg) return resolvedDayImg;
-    const dayKeywords = [day.title, day.destination, ...(day.activities || [])]
-      .join(' ')
-      .toLowerCase();
-    const matchedActivity = masterSightseeing.find(
-      (item) =>
-        dayKeywords.includes(item.title.toLowerCase()) ||
-        (day.activities || []).some(
-          (act) => act.trim() && item.title.toLowerCase().includes(act.toLowerCase())
-        )
-    );
-    const resolvedActivityImg = resolveCrmImageUrl(matchedActivity?.imageUrl);
-    if (resolvedActivityImg) return resolvedActivityImg;
-    if (matchedActivity) {
-      return getSightseeingPhoto(
-        matchedActivity.title,
-        matchedActivity.city,
-        matchedActivity.destination || quotation.destination
-      );
-    }
-    if ((day.activities && day.activities.length > 0) || day.title) {
-      return getSightseeingPhoto(
-        `${day.title || ''} ${(day.activities || []).join(' ')}`,
-        day.city || day.destination || '',
-        quotation.destination
-      );
-    }
-    return resolveDestinationHeroImage({
-      destination: day.destination || quotation.destination,
-      title: day.title,
-      cities: day.destination ? [day.destination] : [],
-    }).imageUrl;
+    const dayDestFallback = resolveDayDestinationFallback(day);
+
+    return resolveItineraryActivityPhoto({
+      activityName: day.activities?.[0] || day.title,
+      dayTitle: day.title,
+      city: day.city || day.destination,
+      destination: quotation.destination || day.destination,
+      explicitImageUrl: day.imageUrl,
+      masterSightseeing,
+      masterDestinations,
+      pdfCoverPhotos,
+      fallbackDestinationImageUrl: dayDestFallback,
+    });
   };
 
   const effectiveInclusions = useMemo(() => {
@@ -1497,7 +1562,8 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
               <BrochureImage
                 src={resolveDayThumbnail(day)}
                 alt={day.title}
-                className="w-full h-full rounded-full object-cover bg-[#F4F8FD]"
+                fallbackSrc={resolveDayDestinationFallback(day)}
+                className="rounded-full object-cover w-full h-full bg-[#F4F8FD]"
               />
             </div>
             <div className="min-w-0">
@@ -1549,7 +1615,9 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
         )}
 
         <div className={`grid ${gridClass} gap-4 no-split`}>
-          {optionHotels.map((hotel, hIdx) => {
+          {(() => {
+            const usedStayThumbnails = new Set<string>();
+            return optionHotels.map((hotel, hIdx) => {
             const stars = Math.min(5, Math.max(0, hotel.starRating || 0));
             const cIn = formatShortDate(hotel.checkIn);
             const cOut = formatShortDate(hotel.checkOut);
@@ -1560,7 +1628,7 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
               >
                 <div className="aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#F4F8FD]">
                   <BrochureImage
-                    src={resolveHotelThumbnail(hotel)}
+                    src={resolveHotelThumbnail(hotel, usedStayThumbnails)}
                     alt={hotel.hotelName}
                     className="w-full h-full object-cover"
                   />
@@ -1606,7 +1674,8 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
                 </div>
               </article>
             );
-          })}
+          });
+          })()}
         </div>
       </div>
     );
@@ -2553,11 +2622,12 @@ export const QuotationPdfBrochure: React.FC<QuotationPdfBrochureProps> = ({
                         </div>
 
                         {/* Right Column: Prominent 156px x 156px Circular Photo Flush with Top */}
-                        <div className="w-[156px] h-[156px] rounded-full p-1 ring-2 ring-[#1D63B8] bg-white shadow-sm shrink-0 self-start mt-0">
+                        <div className="w-[156px] h-[156px] rounded-full p-1 ring-2 ring-[#1D63B8] bg-white shadow-sm shrink-0 self-start mt-0 overflow-hidden">
                           <BrochureImage
                             src={resolveDayThumbnail(day)}
                             alt={day.title}
-                            className="w-full h-full rounded-full object-cover"
+                            fallbackSrc={resolveDayDestinationFallback(day)}
+                            className="rounded-full object-cover w-full h-full"
                           />
                         </div>
                       </div>

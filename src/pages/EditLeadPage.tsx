@@ -23,7 +23,12 @@ import { LeadTemperature, LeadStop, Lead } from '@/types/quotation';
 import { INITIAL_MASTER_COUNTRIES } from '@/data/masterCities';
 import { CitySelectCombobox } from '@/components/common/CitySelectCombobox';
 import { DestinationSelectCombobox } from '@/components/common/DestinationSelectCombobox';
-import { resolveCountryFilterForDestination } from '@/data/masterDestinations';
+import {
+  doesCityBelongToCountry,
+  doesCityBelongToDestination,
+  findMasterDestinationMatch,
+  resolveCountryFilterForDestination,
+} from '@/data/masterDestinations';
 
 export const EditLeadPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -211,7 +216,16 @@ export const EditLeadPage: React.FC = () => {
       prev.map((s) => {
         if (s.id !== stopId) return s;
         if (field === 'destination') {
-          return { ...s, destination: String(value), city: '' };
+          const nextDest = String(value);
+          const keepCity =
+            s.city &&
+            doesCityBelongToDestination(
+              s.city,
+              nextDest,
+              masterCities,
+              masterDestinations
+            );
+          return { ...s, destination: nextDest, city: keepCity ? s.city : '' };
         }
         return { ...s, [field]: value };
       })
@@ -242,9 +256,25 @@ export const EditLeadPage: React.FC = () => {
     e.preventDefault();
     if (!newCityName.trim()) return;
 
+    const targetStop = targetStopIdForCity
+      ? stops.find((s) => s.id === targetStopIdForCity)
+      : undefined;
+    const stopDestName = targetStop?.destination?.trim() || '';
+    const matchedDest = stopDestName
+      ? findMasterDestinationMatch(stopDestName, masterDestinations)
+      : undefined;
+    const cityCountry =
+      matchedDest?.country ||
+      (stopDestName
+        ? resolveCountryFilterForDestination(stopDestName, masterDestinations)
+        : undefined) ||
+      departingCountry;
+
     addCity({
       name: newCityName.trim(),
-      country: departingCountry,
+      country: cityCountry || 'India',
+      destinationId: matchedDest?.id,
+      destinationName: matchedDest?.name || stopDestName || undefined,
       airportCode: newCityName.trim().slice(0, 3).toUpperCase(),
     });
 
@@ -574,7 +604,16 @@ export const EditLeadPage: React.FC = () => {
                   </label>
                   <select
                     value={departingCountry}
-                    onChange={(e) => setDepartingCountry(e.target.value)}
+                    onChange={(e) => {
+                      const nextCountry = e.target.value;
+                      setDepartingCountry(nextCountry);
+                      if (
+                        departingCity &&
+                        !doesCityBelongToCountry(departingCity, nextCountry, masterCities)
+                      ) {
+                        setDepartingCity('');
+                      }
+                    }}
                     className="w-full bg-white dark:bg-[#111629] border border-[#E2E8F0] dark:border-[#26304D] rounded-xl px-3 py-2 text-[12.5px] text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B46F6] cursor-pointer"
                   >
                     {Array.from(

@@ -3,6 +3,8 @@ import { MasterCity } from '@/types/quotation';
 export interface MasterCityRecord {
   id: string | number;
   countryId?: number;
+  destinationId?: string;
+  destinationName?: string;
   countryName: string;
   cityName: string;
   airportCode: string;
@@ -4801,6 +4803,156 @@ export const INITIAL_MASTER_CITIES: MasterCityRecord[] = [
     "cityName": "Phu Quoc",
     "airportCode": "PQC",
     "createdAt": "2025-10-11 15:26:37"
+  },
+  {
+    "id": 631,
+    "countryId": 75,
+    "destinationId": "dest-18",
+    "destinationName": "Kashmir",
+    "countryName": "India",
+    "cityName": "Sonamarg",
+    "airportCode": "SXR",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 632,
+    "countryId": 75,
+    "destinationId": "dest-25",
+    "destinationName": "Gujarat",
+    "countryName": "India",
+    "cityName": "Rann of Kutch",
+    "airportCode": "BHJ",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 633,
+    "countryId": 75,
+    "destinationId": "dest-25",
+    "destinationName": "Gujarat",
+    "countryName": "India",
+    "cityName": "Statue of Unity",
+    "airportCode": "STV",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 634,
+    "countryId": 76,
+    "destinationId": "dest-2",
+    "destinationName": "Indonesia",
+    "countryName": "Indonesia",
+    "cityName": "Jakarta",
+    "airportCode": "CGK",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 635,
+    "countryId": 76,
+    "destinationId": "dest-2",
+    "destinationName": "Indonesia",
+    "countryName": "Indonesia",
+    "cityName": "Seminyak",
+    "airportCode": "DPS",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 636,
+    "countryId": 129,
+    "destinationId": "dest-30",
+    "destinationName": "Norway",
+    "countryName": "Norway",
+    "cityName": "Bergen",
+    "airportCode": "BGO",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 637,
+    "countryId": 129,
+    "destinationId": "dest-30",
+    "destinationName": "Norway",
+    "countryName": "Norway",
+    "cityName": "Flam",
+    "airportCode": "FLM",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 638,
+    "countryId": 129,
+    "destinationId": "dest-30",
+    "destinationName": "Norway",
+    "countryName": "Norway",
+    "cityName": "Stavanger",
+    "airportCode": "SVG",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 639,
+    "countryId": 129,
+    "destinationId": "dest-30",
+    "destinationName": "Norway",
+    "countryName": "Norway",
+    "cityName": "Trondheim",
+    "airportCode": "TRD",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 640,
+    "countryId": 65,
+    "destinationId": "dest-39",
+    "destinationName": "Greece",
+    "countryName": "Greece",
+    "cityName": "Crete",
+    "airportCode": "HER",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 641,
+    "countryId": 65,
+    "destinationId": "dest-39",
+    "destinationName": "Greece",
+    "countryName": "Greece",
+    "cityName": "Rhodes",
+    "airportCode": "RHO",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 642,
+    "countryId": 65,
+    "destinationId": "dest-39",
+    "destinationName": "Greece",
+    "countryName": "Greece",
+    "cityName": "Thessaloniki",
+    "airportCode": "SKG",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 643,
+    "countryId": 36,
+    "destinationId": "dest-33",
+    "destinationName": "China",
+    "countryName": "China",
+    "cityName": "Beijing",
+    "airportCode": "PEK",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 644,
+    "countryId": 36,
+    "destinationId": "dest-33",
+    "destinationName": "China",
+    "countryName": "China",
+    "cityName": "Guilin",
+    "airportCode": "KWL",
+    "createdAt": "2026-12-03 12:00:00"
+  },
+  {
+    "id": 645,
+    "countryId": 36,
+    "destinationId": "dest-33",
+    "destinationName": "China",
+    "countryName": "China",
+    "cityName": "Xi'an",
+    "airportCode": "XIY",
+    "createdAt": "2026-12-03 12:00:00"
   }
 ];
 
@@ -4955,10 +5107,170 @@ export const INITIAL_MASTER_COUNTRIES: { name: string; count: number }[] = [
   }
 ];
 
+const COUNTRY_DEST_LINK_MAP: Record<string, { destinationId: string; destinationName: string }> = {
+  australia: { destinationId: 'dest-31', destinationName: 'Australia' },
+  azerbaijan: { destinationId: 'dest-11', destinationName: 'Azerbaijan' },
+  bhutan: { destinationId: 'dest-24', destinationName: 'Bhutan' },
+  egypt: { destinationId: 'dest-41', destinationName: 'Egypt' },
+  france: { destinationId: 'dest-34', destinationName: 'France' },
+  greece: { destinationId: 'dest-39', destinationName: 'Greece' },
+  indonesia: { destinationId: 'dest-2', destinationName: 'Indonesia' },
+  italy: { destinationId: 'dest-9', destinationName: 'Italy' },
+  japan: { destinationId: 'dest-38', destinationName: 'Japan' },
+  kazakhstan: { destinationId: 'dest-46', destinationName: 'Kazakhstan' },
+  malaysia: { destinationId: 'dest-3', destinationName: 'Malaysia' },
+  maldives: { destinationId: 'dest-8', destinationName: 'Maldives' },
+  mauritius: { destinationId: 'dest-10', destinationName: 'Mauritius' },
+  nepal: { destinationId: 'dest-28', destinationName: 'Nepal' },
+  'new zealand': { destinationId: 'dest-36', destinationName: 'New Zealand' },
+  norway: { destinationId: 'dest-30', destinationName: 'Norway' },
+  oman: { destinationId: 'dest-14', destinationName: 'Oman' },
+  philippines: { destinationId: 'dest-27', destinationName: 'Philippines' },
+  qatar: { destinationId: 'dest-37', destinationName: 'Qatar' },
+  seychelles: { destinationId: 'dest-22', destinationName: 'Seychelles' },
+  singapore: { destinationId: 'dest-4', destinationName: 'Singapore' },
+  'south africa': { destinationId: 'dest-29', destinationName: 'South Africa' },
+  'sri lanka': { destinationId: 'dest-15', destinationName: 'Sri Lanka' },
+  switzerland: { destinationId: 'dest-35', destinationName: 'Switzerland' },
+  thailand: { destinationId: 'dest-6', destinationName: 'Thailand' },
+  turkey: { destinationId: 'dest-40', destinationName: 'Turkey' },
+  'united arab emirates': { destinationId: 'dest-7', destinationName: 'UAE' },
+  uae: { destinationId: 'dest-7', destinationName: 'UAE' },
+  vietnam: { destinationId: 'dest-5', destinationName: 'Vietnam' },
+};
+
+const CITY_HUB_DEST_LINK_MAP: Record<string, { destinationId: string; destinationName: string }> = {
+  'port blair': { destinationId: 'dest-13', destinationName: 'Andaman Island' },
+  'havelock island': { destinationId: 'dest-13', destinationName: 'Andaman Island' },
+  'neil island': { destinationId: 'dest-13', destinationName: 'Andaman Island' },
+  andaman: { destinationId: 'dest-13', destinationName: 'Andaman Island' },
+  guwahati: { destinationId: 'dest-45', destinationName: 'Assam' },
+  kaziranga: { destinationId: 'dest-45', destinationName: 'Assam' },
+  majuli: { destinationId: 'dest-45', destinationName: 'Assam' },
+  jorhat: { destinationId: 'dest-45', destinationName: 'Assam' },
+  dibrugarh: { destinationId: 'dest-45', destinationName: 'Assam' },
+  goa: { destinationId: 'dest-23', destinationName: 'Goa' },
+  panaji: { destinationId: 'dest-23', destinationName: 'Goa' },
+  calangute: { destinationId: 'dest-23', destinationName: 'Goa' },
+  baga: { destinationId: 'dest-23', destinationName: 'Goa' },
+  anjuna: { destinationId: 'dest-23', destinationName: 'Goa' },
+  ahmedabad: { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  dwarka: { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  somnath: { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  gir: { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  'rann of kutch': { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  'statue of unity': { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  vadodara: { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  bhuj: { destinationId: 'dest-25', destinationName: 'Gujarat' },
+  shimla: { destinationId: 'dest-16', destinationName: 'Himachal' },
+  manali: { destinationId: 'dest-16', destinationName: 'Himachal' },
+  dharamshala: { destinationId: 'dest-16', destinationName: 'Himachal' },
+  dalhousie: { destinationId: 'dest-16', destinationName: 'Himachal' },
+  kullu: { destinationId: 'dest-16', destinationName: 'Himachal' },
+  spiti: { destinationId: 'dest-16', destinationName: 'Himachal' },
+  bengaluru: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  bangalore: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  mysuru: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  mysore: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  coorg: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  chikmagalur: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  hampi: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  gokarna: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  mangalore: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  udupi: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  badami: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  belur: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  dandeli: { destinationId: 'dest-21', destinationName: 'Karnataka' },
+  srinagar: { destinationId: 'dest-18', destinationName: 'Kashmir' },
+  gulmarg: { destinationId: 'dest-18', destinationName: 'Kashmir' },
+  pahalgam: { destinationId: 'dest-18', destinationName: 'Kashmir' },
+  sonamarg: { destinationId: 'dest-18', destinationName: 'Kashmir' },
+  leh: { destinationId: 'dest-18', destinationName: 'Kashmir' },
+  kochi: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  munnar: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  alleppey: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  thekkady: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  wayanad: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  kumarakom: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  thiruvananthapuram: { destinationId: 'dest-1', destinationName: 'Kerala' },
+  mumbai: { destinationId: 'dest-47', destinationName: 'Maharashtra' },
+  lonavala: { destinationId: 'dest-47', destinationName: 'Maharashtra' },
+  mahabaleshwar: { destinationId: 'dest-47', destinationName: 'Maharashtra' },
+  pune: { destinationId: 'dest-47', destinationName: 'Maharashtra' },
+  aurangabad: { destinationId: 'dest-47', destinationName: 'Maharashtra' },
+  shillong: { destinationId: 'dest-43', destinationName: 'Meghalaya' },
+  cherrapunji: { destinationId: 'dest-43', destinationName: 'Meghalaya' },
+  dawki: { destinationId: 'dest-43', destinationName: 'Meghalaya' },
+  mawlynnong: { destinationId: 'dest-43', destinationName: 'Meghalaya' },
+  'new delhi': { destinationId: 'dest-48', destinationName: 'New Delhi' },
+  gangtok: { destinationId: 'dest-17', destinationName: 'North East' },
+  lachung: { destinationId: 'dest-17', destinationName: 'North East' },
+  pelling: { destinationId: 'dest-17', destinationName: 'North East' },
+  tawang: { destinationId: 'dest-17', destinationName: 'North East' },
+  bhubaneswar: { destinationId: 'dest-44', destinationName: 'Odisha' },
+  puri: { destinationId: 'dest-44', destinationName: 'Odisha' },
+  konark: { destinationId: 'dest-44', destinationName: 'Odisha' },
+  chilika: { destinationId: 'dest-44', destinationName: 'Odisha' },
+  ooty: { destinationId: 'dest-32', destinationName: 'Ooty' },
+  jaipur: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  udaipur: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  jodhpur: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  jaisalmer: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  bikaner: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  pushkar: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  'mount abu': { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  ranthambore: { destinationId: 'dest-19', destinationName: 'Rajasthan' },
+  chennai: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  madurai: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  coimbatore: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  kodaikanal: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  kanyakumari: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  mahabalipuram: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  rameswaram: { destinationId: 'dest-42', destinationName: 'Tamil Nadu' },
+  agra: { destinationId: 'dest-26', destinationName: 'Uttar Pradesh' },
+  varanasi: { destinationId: 'dest-26', destinationName: 'Uttar Pradesh' },
+  lucknow: { destinationId: 'dest-26', destinationName: 'Uttar Pradesh' },
+  ayodhya: { destinationId: 'dest-26', destinationName: 'Uttar Pradesh' },
+  mathura: { destinationId: 'dest-26', destinationName: 'Uttar Pradesh' },
+  prayagraj: { destinationId: 'dest-26', destinationName: 'Uttar Pradesh' },
+  nainital: { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  mussoorie: { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  dehradun: { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  rishikesh: { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  haridwar: { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  'jim corbett': { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  auli: { destinationId: 'dest-12', destinationName: 'Uttarakhand' },
+  'hong kong': { destinationId: 'dest-20', destinationName: 'Hong Kong' },
+  macau: { destinationId: 'dest-20', destinationName: 'Hong Kong' },
+  beijing: { destinationId: 'dest-33', destinationName: 'China' },
+  shanghai: { destinationId: 'dest-33', destinationName: 'China' },
+  chengdu: { destinationId: 'dest-33', destinationName: 'China' },
+  chongqing: { destinationId: 'dest-33', destinationName: 'China' },
+  jiuzhaigou: { destinationId: 'dest-33', destinationName: 'China' },
+  zhangjiajie: { destinationId: 'dest-33', destinationName: 'China' },
+  guilin: { destinationId: 'dest-33', destinationName: 'China' },
+  "xi'an": { destinationId: 'dest-33', destinationName: 'China' },
+};
+
+function resolveCityDefaultDestMeta(
+  cityName: string,
+  countryName: string
+): { destinationId?: string; destinationName?: string } {
+  const countryKey = stripDiacritics(countryName || '');
+  const singleCountry = COUNTRY_DEST_LINK_MAP[countryKey];
+  if (singleCountry) return singleCountry;
+  const cityKey = stripDiacritics(cityName || '');
+  return CITY_HUB_DEST_LINK_MAP[cityKey] || {};
+}
+
 export function toMasterCityEntity(record: MasterCityRecord): MasterCity {
+  const inferred = resolveCityDefaultDestMeta(record.cityName, record.countryName);
   return {
     id: `city-${record.id}`,
     countryId: record.countryId,
+    destinationId:
+      record.destinationId !== undefined ? String(record.destinationId) : inferred.destinationId,
+    destinationName: record.destinationName || inferred.destinationName,
     name: record.cityName,
     country: record.countryName,
     airportCode: (record.airportCode || '').toUpperCase(),
@@ -4970,6 +5282,8 @@ export function fromMasterCityEntity(city: MasterCity): MasterCityRecord {
   return {
     id: city.id,
     countryId: city.countryId,
+    destinationId: city.destinationId,
+    destinationName: city.destinationName,
     countryName: city.country,
     cityName: city.name,
     airportCode: (city.airportCode || '').toUpperCase(),
@@ -4994,11 +5308,14 @@ export function deduplicateMasterCities(cities: MasterCity[]): MasterCity[] {
     if (!cleanName) continue;
     const cleanCountry = (item.country || 'India').trim().replace(/\s+/g, ' ');
     const cleanCode = (item.airportCode || '').trim().toUpperCase();
+    const inferred = resolveCityDefaultDestMeta(cleanName, cleanCountry);
     const prepared: MasterCity = {
       ...item,
       name: cleanName,
       country: cleanCountry,
       airportCode: cleanCode,
+      destinationId: item.destinationId?.trim() || inferred.destinationId,
+      destinationName: item.destinationName?.trim() || inferred.destinationName,
     };
 
     const idKey = String(prepared.id || '').trim();
@@ -5013,6 +5330,8 @@ export function deduplicateMasterCities(cities: MasterCity[]): MasterCity[] {
         ...prepared,
         airportCode: prepared.airportCode || existing.airportCode,
         countryId: prepared.countryId ?? existing.countryId,
+        destinationId: prepared.destinationId || existing.destinationId,
+        destinationName: prepared.destinationName || existing.destinationName,
       };
     } else {
       const nextIdx = deduped.length;

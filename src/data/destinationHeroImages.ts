@@ -714,7 +714,9 @@ export function resolveDestinationHeroImage({
     destination || '',
     masterDestinations
   );
-  const rawDestUrl = resolveCrmImageUrl(matchedMasterDest?.imageUrl);
+  const rawDestUrl = resolveCrmImageUrl(
+    matchedMasterDest?.coverImageUrl || matchedMasterDest?.imageUrl
+  );
   const resolvedDestUrl = rawDestUrl
     ? resolveAuthoritativeCoverUrl(rawDestUrl, matchedPreset?.imageUrl) || rawDestUrl
     : undefined;
